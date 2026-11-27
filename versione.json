@@ -1,7 +1,8 @@
 {
-  "versione": "26.32",
+  "versione": "26.33",
   "data": "novembre 2026",
   "novita": [
+    "Voto dai telefoni con tanta gente: i telefoni non mandano più un segnale continuo, così la quota gratuita di Firebase basta per una giornata intera di elezioni e presenze. I pallini si vedono a richiesta: «Controlla i telefoni» nel riquadro dei telefoni, oppure «Controlla chi manca» durante un voto. Per qualche secondo il verde indica chi ha la pagina del voto aperta, il rosso chi l'ha chiusa o è senza rete. Sui telefoni non arriva niente. Lo schermo di proiezione va ricaricato una volta.",
     "Nomi: chi ha «Come lo conoscono» compare con quel nome in tutta l'app. Verbali, lettere, schede del membro e gli altri documenti stampati o esportati hanno sempre il nome intero. Nella ricerca vanno bene tutti e due.",
     "Lettere di trasferimento in un'altra lingua: la carta intestata resta «Chiesa del Casentino», mentre la chiesa che riceve è scritta nella sua lingua (per esempio «Biserica din Arad», «Iglesia de Quito»). Corretta la grammatica rumena del testo.",
     "Comitato e Delegati al Campo: si elegge un posto alla volta e dopo ogni eletto si rifà il giro con tutti, tranne chi è già eletto. Il numero dei posti comprende gli ex ufficio.",

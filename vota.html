@@ -274,10 +274,12 @@ async function vota(sc){
   }catch(e){ localStorage.removeItem(chiavePendente(g)); alert("Il voto non è partito: controlla la connessione e riprova."); }
   votando = false; disegna();   // disegna manda subito la scheda
 }
-// l'identità anonima per la scheda si prepara subito, così la scheda parte all'istante
+// l'identità anonima per la scheda si prepara subito, così la scheda parte all'istante.
+// Resta salvata sul telefono: Firebase accetta solo 100 account nuovi all'ora dallo stesso Wi-Fi, e crearne
+// una a ogni apertura della pagina li consumava. La scheda resta anonima: nell'urna non c'è chi l'ha mandata.
 function preparaUrna(){
-  if(!URNA) URNA = collega("urna", FB.inMemoryPersistence);
-  return URNA.auth.currentUser ? Promise.resolve() : FB.signInAnonymously(URNA.auth);
+  if(!URNA) URNA = collega("urna");
+  return anonimo(URNA.auth);
 }
 // la scheda parte appena votato, da un'identità anonima diversa da quella del telefono
 async function mandaScheda(){
@@ -445,16 +447,20 @@ document.addEventListener("touchmove", e=>{ if(e.touches.length>1) e.preventDefa
     // riunione finita: si torna alla schermata principale, quella del codice
     if(!sess || sess.stato==="chiusa"){ try{ localStorage.removeItem("riunione"); }catch(e){} history.replaceState(null, "", location.pathname + location.search); }
     segui(); chiedi(); disegna(); }, ()=>{ sess = false; disegna(); });
-  FB.onSnapshot(FB.doc(fs, "sessioni", CODICE, "telefoni", io.uid), s=>{ const prima = tel; tel = s.exists() ? s.data() : null; if(tel && !prima) battito();
+  FB.onSnapshot(FB.doc(fs, "sessioni", CODICE, "telefoni", io.uid), s=>{ tel = s.exists() ? s.data() : null;
     if(tel?.stato==="pronto" && !chi) ricorda(tel.nome, tel.cognome);   // telefoni collegati prima di questa versione
     chiedi(); disegna(); }, ()=>{ tel = null; disegna(); });
   preparaUrna().catch(()=>{});
   // «sono qui»: il segretario vede il pallino verde finché questa pagina è aperta
-  setInterval(()=>{ if(!document.hidden) battito(); }, 15000);
-  addEventListener("pagehide", battito);
+  /* «sono qui» solo quando il segretario tocca «Controlla i telefoni»: niente segnale continuo, che consumava la quota gratuita.
+     Risponde da solo, senza notifiche, solo se la pagina è aperta e la richiesta è per questo telefono. */
+  let pingVisto = null;
+  FB.onSnapshot(FB.doc(fs, "sessioni", CODICE + "_p"), s=>{ const d = s.data(), t = d?.t?.toMillis?.();
+    if(!t || t===pingVisto) return; pingVisto = t;
+    if(!document.hidden && (!d.chi || d.chi.includes(io.uid))) battito(); }, ()=>{});
   FB.onSnapshot(FB.doc(fs, "sessioni", CODICE, "votati", io.uid), s=>{ votato = s.exists() ? s.data() : null; disegna(); }, ()=>{ votato = null; disegna(); });
   // tornando sulla pagina: se la votazione è chiusa la scheda parte, e lo schermo torna a restare acceso
-  document.addEventListener("visibilitychange", ()=>{ battito(); disegna(); });
+  document.addEventListener("visibilitychange", disegna);
 })();
 </script>
 </body>

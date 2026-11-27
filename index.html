@@ -694,9 +694,11 @@ table.t2 tr.sz td{background:var(--sup2);font-family:var(--mono);font-size:10.6p
 .tb-stato.fatto{background:var(--verde-t);color:var(--verde);border-color:transparent}
 .tb-riga{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:start;font-size:15px}
 .tb-l{font-size:12.5px;font-weight:600;color:var(--ink3);padding-top:3px}
-/* il pallino di ogni telefono: verde se la pagina del voto è aperta adesso, rosso se no */
+/* il pallino di ogni telefono, solo dopo «Controlla i telefoni»: verde pagina aperta, rosso no, grigio in attesa di risposta */
 .tel-dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#C0392B;margin-right:7px;vertical-align:-1px;flex:none;box-shadow:0 0 0 2px rgba(192,57,43,.18)}
 .tel-dot.on{background:#2E9B62;box-shadow:0 0 0 2px rgba(46,155,98,.2)}
+.tel-dot.att{background:#B9BEC4;box-shadow:0 0 0 2px rgba(120,128,136,.18)}
+.tel-dot.via{display:none}
 .tb-chips{display:flex;flex-wrap:wrap;gap:6px}
 .tb-chips span{padding:4px 10px;border-radius:6px;background:var(--sup2);border:1px solid var(--bordo);font-size:14px}
 .tb-cand{display:flex;align-items:center;gap:10px}
@@ -7878,8 +7880,8 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.32";
-const AGGIORNATA_IL="17 novembre 2026";
+const VERSIONE_APP="26.33";
+const AGGIORNATA_IL="27 novembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad
    si apre e funziona senza rete. Data e ora arrivano dall'orologio del dispositivo. */
@@ -8838,12 +8840,28 @@ function votoVotanti(){
   return Object.entries(VOTO.tel).filter(([uid,t])=>((t.stato==="pronto" && votoPresente(t.membroId)) || haVotato(uid)) && t.votoFatto!==votoGiro())
     .map(([uid,t])=>({uid,...t}));
 }
-/* il pallino: verde se la pagina del voto è aperta adesso (il telefono si fa vivo ogni 20 secondi), rosso se no */
-const telVivo = t => !!(t && t.attivo && t.visto?.toMillis && Date.now()-t.visto.toMillis() < 35000);
-const titoloPallino = on => on ? "collegato adesso" : "pagina del voto chiusa o senza rete";
-const pallino = uid => `<i class="tel-dot ${telVivo(VOTO.tel[uid])?"on":""}" data-vdot="${uid}" title="${titoloPallino(telVivo(VOTO.tel[uid]))}"></i>`;
-function votoPallini(){ $$("[data-vdot]").forEach(e=>{ const on = telVivo(VOTO.tel[e.dataset.vdot]); e.classList.toggle("on", on); e.title = titoloPallino(on); }); }
-setInterval(votoPallini, 3000);
+/* i pallini si vedono solo a richiesta. «Controlla i telefoni» (o «Controlla chi manca», solo per chi non ha ancora votato)
+   chiede ai telefoni di farsi vivi: chi ha la pagina del voto aperta risponde da solo, senza notifiche, e diventa verde;
+   chi non risponde entro 5 secondi diventa rosso. Dopo 20 secondi i pallini spariscono.
+   I telefoni non mandano più niente di continuo: con un segnale ogni 15 secondi la quota gratuita di Firebase non bastava per una giornata. */
+const PING_ROSSO = 5000, PING_DURA = 20000;
+function statoPallino(uid){
+  const p = VOTO.ping; if(!p || Date.now()-p.da > PING_DURA || (p.chi && !p.chi.includes(uid))) return "via";
+  const t = VOTO.tel[uid], v = t?.visto?.toMillis?.();
+  if(p.t && v && v >= p.t && t.attivo) return "on";
+  return Date.now()-p.da < PING_ROSSO ? "att" : "";
+}
+const titoloPallino = s => s==="on" ? "pagina del voto aperta adesso" : s==="att" ? "controllo…" : "pagina del voto chiusa o senza rete";
+const pallino = uid => { const s = statoPallino(uid); return `<i class="tel-dot ${s}" data-vdot="${uid}" title="${titoloPallino(s)}"></i>`; };
+function votoPallini(){ $$("[data-vdot]").forEach(e=>{ const s = statoPallino(e.dataset.vdot); e.className = "tel-dot "+s; e.title = titoloPallino(s); }); }
+setInterval(()=>{ if(VOTO.ping && Date.now()-VOTO.ping.da < PING_DURA+2000) votoPallini(); }, 1000);
+/* la richiesta: un documento a parte (sessioni/{codice}_p), con l'ora del server e, se serve, solo i telefoni che mancano */
+function votoControlla(chi){
+  if(!VOTO.s) return;
+  VOTO.ping = {t:null, da:Date.now(), chi:chi||null};
+  FB.setDoc(D("sessioni", VOTO.s+"_p"), {t:FB.serverTimestamp(), chi:chi||null}).catch(e=>avvisa("Non è andata", esc(e.message)));
+  votoPallini();
+}
 // quello che conta dei telefoni, senza il «sono qui»: se cambia solo quello, non si ridisegna il riquadro
 const votoFirma = () => JSON.stringify(Object.entries(VOTO.tel).map(([u,t])=>[u,t.stato,t.membroId,t.nome,t.cognome,t.votoFatto]));
 const votoSenzaTelefono = () => (VOTO.v?.presenti||[]).filter(id=>!votoCollegati().has(id)).map(membro).filter(Boolean).sort(perNome);
@@ -8871,6 +8889,8 @@ function votoSessione(v){
     const prima = votoFirma();
     VOTO.tel = Object.fromEntries(q.docs.map(d=>[d.id, d.data()]));
     if(prima===votoFirma()) votoPallini(); else { votoAutoCollega(); votoAggiorna(true); } }, ()=>{}));
+  // l'ora del server della richiesta «Controlla i telefoni»: verde chi risponde dopo
+  VOTO.ascolti.push(FB.onSnapshot(D("sessioni", VOTO.s+"_p"), s=>{ const t = s.data()?.t?.toMillis?.(); if(t && VOTO.ping && !VOTO.ping.t) VOTO.ping.t = t; votoPallini(); }, ()=>{}));
   VOTO.ascolti.push(FB.onSnapshot(FB.collection(CLOUD.fs, "sessioni", VOTO.s, "votati"), q=>{
     VOTO.votati = Object.fromEntries(q.docs.map(d=>[d.id, d.data()])); votoAggiorna(); }, ()=>{}));
 }
@@ -8915,11 +8935,12 @@ function votoAggiorna(telefoni){
     $$("[data-vpanel]").forEach(e=>e.innerHTML = votoPannello());
     $$("[data-vconta]").forEach(e=>e.textContent = `${Object.values(VOTO.tel).filter(t=>t.stato==="pronto").length} collegati`);
     if(VOTO.box?.el.isConnected) votoDisegnaBox();
-    // il conteggio per lo schermo e i telefoni sta nella sessione
+    /* il conteggio per lo schermo sta in un documento a parte (sessioni/{codice}_n), che legge solo la proiezione:
+       nella sessione ogni voto rimandava la domanda intera, con le foto, a tutti i telefoni */
     if(VOTO.fase==="voto" && VOTO.sess?.stato==="voto"){
       const vot = votoVotanti(), c = {fatto:vot.filter(t=>haVotato(t.uid)).length, totale:vot.length};
-      const o = VOTO.sess.conteggio||{};
-      if(o.fatto!==c.fatto || o.totale!==c.totale) FB.updateDoc(D("sessioni", VOTO.s), {conteggio:c}).catch(()=>{});
+      const o = VOTO.conto||{};
+      if(o.fatto!==c.fatto || o.totale!==c.totale){ VOTO.conto = c; FB.setDoc(D("sessioni", VOTO.s+"_n"), c).catch(()=>{}); }
     }
     if(telefoni && !$("[data-vpanel]") && Object.values(VOTO.tel).some(t=>t.stato==="attesa")) disegna();   // il riquadro deve comparire
   }, 80);
@@ -8964,9 +8985,10 @@ function votoPannello(){
   const att = tel.filter(([,t])=>t.stato==="attesa"), pr = tel.filter(([,t])=>t.membroId && ["pronto","uscito"].includes(t.stato));
   let h = `<div class="rw tel-cod"><div class="g"><div class="s">Codice della riunione</div><div class="tel-cod-n">${esc(codiceBello(VOTO.s))}</div>
       <div class="s" style="white-space:normal">Chi vota inquadra il QR sullo schermo, oppure apre l'app «Vota» e scrive il codice, poi scrive nome e cognome.</div>
-      <div class="s" style="white-space:normal;margin-top:4px">${pallino("")} rosso: la pagina del voto è chiusa o senza rete · <i class="tel-dot on"></i>verde: collegato</div></div>
+      <div class="s" style="white-space:normal;margin-top:4px">«Controlla i telefoni»: per qualche secondo <i class="tel-dot on"></i>verde ha la pagina del voto aperta, <i class="tel-dot"></i>rosso è chiusa o senza rete. Sui telefoni non arriva niente.</div></div>
       <div class="tel-cod-b">${VOTO.proiettata===VOTO.s ? `<button class="bt sm" data-vproietta="0">Smetti di proiettare</button>` : `<button class="bt sm pri" data-vproietta="1">Proietta sullo schermo</button>`}
         <button class="bt sm" data-vlink>Manda il link</button>
+        ${pr.length ? `<button class="bt sm" data-vping>Controlla i telefoni</button>` : ""}
         <a class="bt sm" href="${esc(indirizzoVoto("proiezione.html"))}" target="_blank" rel="noopener">Schermo di proiezione</a></div></div>`;
   h += att.map(([uid,t])=>{
     const noto = membro((DB.impostazioni.telefoniNoti||{})[uid]), gia = votoCollegati();
@@ -9023,7 +9045,8 @@ function votoCollega(uid, id, subito){
     azioni:[{testo:"Annulla",fn:()=>{}},{testo:"A distanza, in collegamento",fn:()=>entra(true)},{testo:"In sala",cls:"pri",destra:true,fn:()=>entra(false)}]});
   };
   // «Sì, ricollega» non chiede altro, a meno che il vecchio telefono sia ancora aperto: allora potrebbe essere un'altra persona
-  if(vecchi.length && !(subito && !vecchi.some(u=>telVivo(VOTO.tel[u])))) return conferma(`<b>${esc(nomeMembro(m))}</b> è già collegato con un altro telefono${vecchi.some(u=>telVivo(VOTO.tel[u]))?", che risulta ancora aperto":""}.
+  const aperto = vecchi.some(u=>statoPallino(u)==="on");   // l'ultimo controllo lo ha visto con la pagina aperta
+  if(vecchi.length && !(subito && !aperto)) return conferma(`<b>${esc(nomeMembro(m))}</b> è già collegato con un altro telefono${aperto?", che risulta ancora aperto":""}.
     Lo sposto su questo? Il telefono vecchio non potrà più votare.`, avanti);
   avanti();
 }
@@ -9101,10 +9124,11 @@ function votoBox(c){
     return testa("Si sta votando", stato("vivo","In corso")) +
       `<div class="tb-prog"><div class="tb-num">${fatti}<span> di ${vot.length}</span></div><div class="tb-num-t">hanno votato</div></div>
        <div class="tb-barra"><i style="width:${pct}%"></i></div>
-       ${manca.length?`<div class="tb-riga"><span class="tb-l">Mancano</span><div class="tb-chips">${manca.map(t=>`<span>${pallino(t.uid)}${esc(nomeMembro(t.membroId))}</span>`).join("")}</div></div>`
+       ${manca.length?`<div class="tb-riga"><span class="tb-l">Mancano</span><div><div class="tb-chips">${manca.map(t=>`<span>${pallino(t.uid)}${esc(nomeMembro(t.membroId))}</span>`).join("")}</div>
+         <button class="bt sm" data-vping="manca" style="margin-top:8px">Controlla chi manca</button></div></div>`
          :`<div class="tb-ok">Hanno votato tutti. Puoi chiudere la votazione.</div>`}
        <div class="tb-az"><button class="bt pri" data-vfine ${manca.length||!fatti?"disabled":""}>Fine votazione</button>${manca.length?`<button class="bt dan" data-vforza>Chiudi senza aspettare</button>`:""}
-         <span class="tb-nota">${manca.length?"Si sblocca quando hanno votato tutti. Pallino rosso: la pagina del voto è chiusa o senza rete. Se qualcuno non può votare, «Chiudi senza aspettare»: il suo voto conta come scheda bianca.":"Si vede solo chi ha votato, mai che cosa."}</span></div>`;
+         <span class="tb-nota">${manca.length?"Si sblocca quando hanno votato tutti. «Controlla chi manca»: verde ha la pagina del voto aperta, rosso è chiusa o senza rete. Se qualcuno non può votare, «Chiudi senza aspettare»: il suo voto conta come scheda bianca.":"Si vede solo chi ha votato, mai che cosa."}</span></div>`;
   }
   if(aperta && VOTO.fase==="spoglio"){
     const attese = Object.values(VOTO.votati).filter(x=>x.giro===VOTO.giro).length, arrivate = VOTO.urna.length;
@@ -9199,7 +9223,9 @@ async function votoApri(c){
   VOTO.priv = k.privateKey; VOTO.ctx = c; VOTO.chiave = votoChiave(c); VOTO.domanda = domanda;
   VOTO.giro = votoGiro()+1; VOTO.fase = "voto"; VOTO.urna = []; VOTO.troppe = false; VOTO.attesaLunga = false;
   const vot = votoVotanti();
-  await FB.updateDoc(D("sessioni", VOTO.s), {stato:"voto", giro:VOTO.giro, domanda, chiave, risultato:null, conteggio:{fatto:0, totale:vot.length}});
+  VOTO.conto = {fatto:0, totale:vot.length};
+  await FB.setDoc(D("sessioni", VOTO.s+"_n"), VOTO.conto);
+  await FB.updateDoc(D("sessioni", VOTO.s), {stato:"voto", giro:VOTO.giro, domanda, chiave, risultato:null});
   votoDisegnaBox();
 }
 async function votoFine(){
@@ -9269,7 +9295,7 @@ function votoForza(){
   modale({titolo:"Chiudere senza aspettare?", corpo:`<div class="avv o"><b>Non hanno ancora votato (${manca.length}):</b>
       ${manca.map(t=>pallino(t.uid)+esc(nomeMembro(t.membroId))).join(", ")}.</div>
     <p class="sm-t">Il loro voto conterà come <b>scheda bianca</b> e non si potrà più cambiare. Resta scritto nella cronologia del verbale.
-      Se qualcuno sta ancora votando o ha il pallino verde, aspetta ancora un momento.</p>
+      Se qualcuno sta ancora votando, o al controllo ha il pallino verde, aspetta ancora un momento.</p>
     <label style="display:flex;gap:9px;align-items:center;font-size:14.6px"><input type="checkbox" data-vcapito> Ho capito: chiudo la votazione adesso</label>`,
     azioni:[{testo:"Aspetta",fn:()=>{}},{testo:"Chiudi la votazione",cls:"dan",destra:true,fn:d=>{
       if(!$("[data-vcapito]",d).checked){ alert("Spunta «Ho capito» per chiudere la votazione."); return false; }
@@ -9325,10 +9351,11 @@ async function votoPubblicaProposta(v, x){
 
 /* ---- azioni ---- */
 document.addEventListener("click", ev=>{
-  const b = ev.target.closest("[data-vcoll],[data-vrif],[data-vscoll],[data-vapri],[data-vfine],[data-vripeti],[data-vconta-ora],[data-veleggi],[data-vgiro],[data-vrin],[data-velimina],[data-vlink],[data-vproietta],[data-vforza],[data-vuff]");
+  const b = ev.target.closest("[data-vping],[data-vcoll],[data-vrif],[data-vscoll],[data-vapri],[data-vfine],[data-vripeti],[data-vconta-ora],[data-veleggi],[data-vgiro],[data-vrin],[data-velimina],[data-vlink],[data-vproietta],[data-vforza],[data-vuff]");
   if(!b) return;
   if(b.dataset.vlink!==undefined){ votoMandaLink(); return; }
   if(b.dataset.vproietta!==undefined){ votoProietta(b.dataset.vproietta==="1"); return; }
+  if(b.dataset.vping!==undefined){ votoControlla(b.dataset.vping==="manca" ? votoVotanti().filter(t=>!haVotato(t.uid)).map(t=>t.uid) : null); return; }
   const d = b.dataset, ctx = VOTO.box?.ctx, T = uid => D("sessioni", VOTO.s, "telefoni", uid);
   if(d.vcoll) votoCollega(d.vcoll, d.m, "subito" in d);
   else if(d.vrif) FB.updateDoc(T(d.vrif), {stato:"rifiutato", motivo:FB.deleteField()}).catch(()=>{});
