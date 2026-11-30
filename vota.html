@@ -110,6 +110,11 @@ body{background:#F5F6F2;color:var(--ink);font-family:var(--sans);font-size:16px;
 .st-conf-v{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 14px;border-radius:18px;background:#fff;border:2px solid var(--blu);width:100%}
 .st-conf-v.fav{border-color:var(--verde);background:var(--verde-t)} .st-conf-v.con{border-color:var(--timbro);background:var(--timbro-t)}
 .st-conf-v b{font-family:var(--serif);font-size:30px;line-height:1.15;font-weight:600}
+.st-conf-g{display:flex;flex-direction:column;gap:10px;width:100%}
+.st-conf-g.piu{display:grid;grid-template-columns:1fr 1fr}
+.st-conf-g.piu .st-conf-v{padding:12px 8px;gap:8px}
+.st-conf-g.piu .ft.e{width:84px;height:84px;font-size:28px;border-radius:18px}
+.st-conf-g.piu .st-conf-v b{font-size:19px;overflow-wrap:anywhere}
 .st-conf-v span{font-size:16px;color:var(--ink2)}
 .st-conf.bianca h3{font-size:34px;color:var(--timbro)}
 .st-conf.bianca p{font-size:19px;line-height:1.4;margin:0;color:var(--ink)}
@@ -362,7 +367,7 @@ function disegna(){
       } else {
         h = `<div class="st-conf"><small>Stai votando</small>
           ${d.proposto?`${foto(d.proposto,"ft e")}<h3>${esc(d.proposto.nome)}</h3>`:""}
-          ${sc.map(o=>`<div class="st-conf-v ${tono(o.et)}">${o.membro?foto(o,"ft e"):""}<b>${esc(o.et)}</b></div>`).join("")}
+          <div class="st-conf-g${sc.length>1?" piu":""}">${sc.map(o=>`<div class="st-conf-v ${tono(o.et)}">${o.membro?foto(o,"ft e"):""}<b>${esc(o.et)}</b></div>`).join("")}</div>
           ${d.proposto?"":`<span style="color:var(--ink3)">${esc(d.titolo)}</span>`}</div>`;
         p = `<div class="st-p due"><button class="st-bt xl" id="ok2">Conferma</button><button class="st-bt xl sec" id="cambia">Cambia votazione</button></div>`;
       }
@@ -375,7 +380,8 @@ function disegna(){
         ${d.opz.map(o=>`<div class="st-o ${scelta.includes(o.id)?"on":""} ${tono(o.et)}" data-o="${esc(o.id)}" data-n="${esc(o.n||o.et)}" ${nomeInizia(o.n||o.et,cerca)?"":"hidden"}>
           ${o.membro?foto(o,"ft o"):""}<span class="n">${esc(o.et)}</span><i>${scelta.includes(o.id)?IC.ok:""}</i></div>`).join("")}
         ${d.bianca===false?"":`<div class="st-o bia ${bi?"on":""}" data-o="__b">${conFoto?`<div class="ft o"></div>`:""}<span class="n">Scheda bianca</span><i>${bi?IC.ok:""}</i></div>`}`;
-      p = `<div class="st-p">${avviso?`<div class="st-avv">${esc(avviso)}</div>`:d.max>1&&!bi?`<div class="st-scelti">${scelta.length} di ${d.max} scelti</div>`:""}<button class="st-bt xl" id="ok" ${scelta.length?"":"disabled"}>Conferma il voto</button></div>`;
+      p = `${avviso?`<div class="st-avv">${esc(avviso)}</div>`:d.max>1&&!bi?`<div class="st-scelti">${scelta.length} di ${d.max} scelti</div>`:""}${(d.min||1)<d.max && scelta.length>=(d.min||1) && scelta.length<d.max && !bi?`<button class="st-bt xl" id="ok">Conferma il voto</button>`:""}`;
+      if(p) p = `<div class="st-p">${p}</div>`;
     }
   }
   else if(sess.stato==="spoglio") h = `<div class="st-c"><div class="st-attesa"><i></i></div><h4>Si contano i voti</h4><p>${pendente(sess.giro)?"La tua scheda sta partendo: non chiudere.":"Il risultato comparirà qui fra poco."}</p></div>`;
@@ -416,8 +422,11 @@ document.addEventListener("submit", async e=>{
 document.addEventListener("click", e=>{
   const o = e.target.closest("[data-o]");
   if(o){ const id = o.dataset.o, max = sess.domanda.max;
-    scelta = scelta.includes(id) ? scelta.filter(x=>x!==id) : id==="__b" || max===1 || scelta[0]==="__b" ? [id] : scelta.length<max ? [...scelta, id] : scelta;   // la bianca va da sola
-    avviso = ""; disegna(); return; }
+    scelta = id==="__b" || max===1 ? [id] : scelta.includes(id) ? scelta.filter(x=>x!==id) : scelta[0]==="__b" ? [id] : scelta.length<max ? [...scelta, id] : scelta;   // la bianca va da sola
+    avviso = "";
+    /* scelta completa (un nome, la bianca, o tutti i nomi richiesti): si passa subito a «Stai votando» */
+    if(scelta.length && (scelta[0]==="__b" || scelta.length===max)){ conf = 1; scrollTo(0,0); }
+    disegna(); return; }
   if(e.target.closest("#ok")){
     const d = sess.domanda, manca = (d.min||1) - scelta.length;
     if(scelta[0]!=="__b" && manca>0){ avviso = `Devi sceglierne ${d.min}: ${manca===1?"te ne manca 1":"te ne mancano "+manca}.${d.bianca===false?"":" Se non vuoi votare, scegli «Scheda bianca»."}`; disegna(); return; }

@@ -199,7 +199,7 @@ const viaDito = () => { $("#dito").style.opacity = 0; };
 
 /* ---- i passaggi ---- */
 const BIANCA = (av=false) => `<div class="st-o bia" id="bia">${av?`<div class="av"></div>`:""}<span class="n">Scheda bianca</span><i></i></div>`;
-const PIEDE = `<button class="st-bt xl" id="ok" disabled>Conferma il voto</button>`;
+const PIEDE = "";   // nessun pulsante: il tocco sul nome porta da solo a «Stai votando»
 const scheda = (titolo, opz, piede=true, av=false) => schermo(`${testa}<div class="st-b"><div><div class="st-q">Votazione</div><div class="st-tit">${titolo}</div><span class="st-quanti">Scegline uno</span></div>${opz}${BIANCA(av)}</div>`,
   piede ? PIEDE : "");
 // «Stai votando»: la scelta in grande, con Conferma o Cambia votazione
@@ -240,20 +240,18 @@ const PASSI = [
      schermo(`${testa}<div class="st-b"><div class="st-c"><div class="st-ic v">${IC.ok}</div><h4>Ciao, Giulia</h4><p>Sei collegato come<br><b>Bellini Giulia</b>.</p><p style="color:var(--ink3);font-size:13.5px;margin-top:6px">La votazione comparirà qui da sola.</p></div></div>`);
      await attesa(3200);
    }},
-  {t:"Scegli e conferma", d:10, x:"Quando si vota compare la scheda. Tocca la tua scelta, poi «Conferma il voto». Il telefono ti mostra in grande che cosa stai votando: tocca «Conferma», oppure «Cambia votazione» per tornare alla scheda.",
+  {t:"Scegli e conferma", d:10, x:"Quando si vota compare la scheda. Tocca la tua scelta: il telefono ti mostra subito in grande che cosa stai votando: tocca «Conferma», oppure «Cambia votazione» per tornare alla scheda.",
    async fai(){
      scheda("Acquisto degli innari nuovi", `<div class="st-o fav" id="o1"><span class="n">Favorevole</span><i></i></div><div class="st-o con" id="o2"><span class="n">Contrario</span><i></i></div>`);
      await attesa(1300); await tocca("#o1");
-     $("#o1").classList.add("on"); $("#o1 i").innerHTML = IC.ok; $("#ok").disabled = false;
-     await attesa(900); await tocca("#ok");
+     $("#o1").classList.add("on"); $("#o1 i").innerHTML = IC.ok; await attesa(400);
      await staiVotando(`<div class="st-conf-v fav"><b>Favorevole</b></div>`, "Acquisto degli innari nuovi");
    }},
-  {t:"La scheda bianca", d:12, x:"Se non vuoi scegliere nessuno, tocca «Scheda bianca», l'ultima della lista, poi «Conferma il voto». Il telefono te lo chiede due volte: così non si vota in bianco per sbaglio. La scheda bianca conta come voto, ma senza nessuna scelta.",
+  {t:"La scheda bianca", d:12, x:"Se non vuoi scegliere nessuno, tocca «Scheda bianca», l'ultima della lista. Il telefono te lo chiede due volte: così non si vota in bianco per sbaglio. La scheda bianca conta come voto, ma senza nessuna scelta.",
    async fai(){
      scheda("Acquisto degli innari nuovi", `<div class="st-o fav"><span class="n">Favorevole</span><i></i></div><div class="st-o con"><span class="n">Contrario</span><i></i></div>`);
      await attesa(1300); await tocca("#bia");
-     $("#bia").classList.add("on"); $("#bia i").innerHTML = IC.ok; $("#ok").disabled = false;
-     await attesa(800); await tocca("#ok");
+     $("#bia").classList.add("on"); $("#bia i").innerHTML = IC.ok; await attesa(400);
      schermo(`${testa}<div class="st-b"><div class="st-conf"><div class="st-ic" style="background:var(--timbro-t);color:var(--timbro)">${IC.urna}</div><h3>Stai lasciando la scheda bianca</h3><p>Non stai scegliendo nessuno: il tuo voto conterà come scheda bianca.</p></div></div>`,
        `<button class="st-bt xl" id="av">Vai avanti</button><button class="st-bt xl sec">Cambia votazione</button>`);
      await attesa(2200); await tocca("#av");
@@ -263,7 +261,7 @@ const PASSI = [
      schermo(`${testa}<div class="st-b"><div class="st-c"><div class="st-ic v">${IC.urna}</div><h4>Voto arrivato</h4><p>La tua scheda è arrivata, chiusa e senza nome.</p></div></div>`);
      viaDito(); await attesa(1800);
    }},
-  {t:"Nelle elezioni", d:13, x:"Per una carica scegli un nome: puoi cercarlo scrivendo le prime lettere, poi conferma. Prima di mandare il voto vedi in grande nome e foto di chi stai votando.",
+  {t:"Nelle elezioni", d:13, x:"Per una carica scegli un nome: puoi cercarlo scrivendo le prime lettere e toccarlo. Prima di mandare il voto vedi in grande nome e foto di chi stai votando.",
    async fai(){
      const nomi = ["Bassi Rita","Benedetti Carla","Fabbri Franco","Fabbri Paola","Galli Matteo"];
      const iniz = n => n.split(" ").map(x=>x[0]).join("");
@@ -272,8 +270,7 @@ const PASSI = [
      await attesa(1000); await tocca("#q"); await scrivi("#q", "fab", 260);
      nomi.forEach((n,i) => { if(!n.toLowerCase().includes("fab")) $("#n"+i).classList.add("via"); });
      await attesa(900); await tocca("#n3");
-     $("#n3").classList.add("on"); $("#n3 i").innerHTML = IC.ok; $("#ok").disabled = false;
-     await attesa(900); await tocca("#ok");
+     $("#n3").classList.add("on"); $("#n3 i").innerHTML = IC.ok; await attesa(400);
      await staiVotando(`<div class="st-conf-v"><div class="av">FP</div><b>Fabbri Paola</b></div>`, "Diaconessa");
    }},
   {t:"Un solo candidato", d:7, x:"Se per una carica c'è un solo candidato, sulla scheda c'è il suo nome: si vota Sì o No.",
@@ -282,8 +279,8 @@ const PASSI = [
        <div class="st-prop"><div class="av" style="width:52px;height:52px;border-radius:12px;font-size:18px">GM</div><div><small>Candidato proposto</small><b>Galli Matteo</b></div></div></div>
        <div class="st-o fav" id="si"><span class="n">Sì</span><i></i></div><div class="st-o con" id="no"><span class="n">No</span><i></i></div>${BIANCA()}</div>`, PIEDE);
      await attesa(1300); await tocca("#si");
-     $("#si").classList.add("on"); $("#si i").innerHTML = IC.ok; $("#ok").disabled = false;
-     await attesa(900); await tocca("#ok");
+     $("#si").classList.add("on"); $("#si i").innerHTML = IC.ok; await attesa(400);
+     await staiVotando(`<div class="st-conf-v fav"><b>Sì</b></div>`, "Tesoriere — Galli Matteo");
    }},
   {t:"Il voto è segreto", d:6, x:"La scheda parte subito, chiusa e senza nome: dopo puoi anche uscire, il risultato lo vedi riaprendo. Nessuno può sapere che cosa hai scelto, nemmeno il segretario.",
    async fai(){

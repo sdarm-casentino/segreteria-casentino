@@ -1,7 +1,15 @@
 {
-  "versione": "26.33",
+  "versione": "26.34",
   "data": "novembre 2026",
   "novita": [
+    "Assemblea e riorganizzazione: se i presenti scendono sotto la metà più uno dei membri, l'app lo dice. Si chiude la riunione oppure si continua scrivendo il motivo, che resta nel verbale.",
+    "Voto dai telefoni: tocchi il nome e si apre subito «Stai votando», con la foto in grande; da lì «Conferma» o «Cambia votazione». Quando si votano più nomi insieme, la conferma si apre da sola dopo l'ultimo nome e li mostra tutti, con le foto.",
+    "Comitato e delegati: nella finestra «Quale carica si vota?» si sceglie se eleggere un posto alla volta o tutti i posti insieme (ogni scheda ha tanti nomi quanti i posti; chi arriva alla maggioranza è eletto e si continua con i posti rimasti).",
+    "«Chi non si può votare» mostra anche chi è già eletto in quella votazione, accanto agli ex ufficio.",
+    "Se qualcuno esce dopo un giro, il giro fatto resta contato sui presenti di allora e il giro dopo usa i presenti rimasti: la maggioranza si ricalcola da sola.",
+    "Verbale: in testa due riquadri con i numeri dei presenti (all'apertura e alla chiusura) e della cronologia (inizio, fine, durata). In fondo, dopo le firme, la pagina dei presenti divisa in «Dall'inizio alla fine», «Entrati o usciti durante la riunione» (con gli orari: uscito, entrato, uscito e rientrato), ospiti e assenti, e la pagina della cronologia in tabella. Nel PDF i collegamenti si toccano; le schede delle elezioni non si spezzano più fra due pagine.",
+    "Incarichi: anche in comitato e in assemblea si sceglie da quando valgono. I delegati si possono eleggere in un'assemblea dopo la riorganizzazione: l'app propone la stessa decorrenza e come ex ufficio conta il dirigente nuovo. Nessun incarico appena dato viene chiuso.",
+    "Scorrimento: nelle finestre il riquadro che scorre non trascina quello sotto; nelle pagine, finito un riquadro, scorre la pagina.",
     "Voto dai telefoni con tanta gente: i telefoni non mandano più un segnale continuo, così la quota gratuita di Firebase basta per una giornata intera di elezioni e presenze. I pallini si vedono a richiesta: «Controlla i telefoni» nel riquadro dei telefoni, oppure «Controlla chi manca» durante un voto. Per qualche secondo il verde indica chi ha la pagina del voto aperta, il rosso chi l'ha chiusa o è senza rete. Sui telefoni non arriva niente. Lo schermo di proiezione va ricaricato una volta.",
     "Nomi: chi ha «Come lo conoscono» compare con quel nome in tutta l'app. Verbali, lettere, schede del membro e gli altri documenti stampati o esportati hanno sempre il nome intero. Nella ricerca vanno bene tutti e due.",
     "Lettere di trasferimento in un'altra lingua: la carta intestata resta «Chiesa del Casentino», mentre la chiesa che riceve è scritta nella sua lingua (per esempio «Biserica din Arad», «Iglesia de Quito»). Corretta la grammatica rumena del testo.",
