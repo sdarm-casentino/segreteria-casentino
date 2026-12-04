@@ -274,10 +274,10 @@ function disegnaSchermo(){
     const uff = r.uff || [];
     if(r.elez && (r.vinti.length || uff.length)){
       const tutti = conBianche(r, r.proposto||r.ballo ? r.righe : r.righe.filter(x=>x.v)), tanti = r.vinti.length+uff.length>2 ? "tanti" : "";
-      /* eletti e ex ufficio in due gruppi; sotto il nome solo l'incarico */
+      /* eletti e ex officio in due gruppi; sotto il nome solo l'incarico */
       const gruppo = (k, L) => L.length ? `<div class="sp-k">${esc(k)}</div><div class="sp-cards ${tanti}">${L.map(m=>scheda(m, m.carica||r.carica)).join("")}</div>` : "";
       el.innerHTML = `${testa(r.k?"":pill)}<div class="sp-tit piccolo">${esc(r.titolo)}</div>${r.righe.length?barre(tutti, max, r.soglia, vinti, 11):""}
-        <div class="sp-eletto">${gruppo(parolaEletti(r.vinti), r.vinti)}${gruppo("Ex ufficio", uff)}</div>`;
+        <div class="sp-eletto">${gruppo(parolaEletti(r.vinti), r.vinti)}${gruppo("Ex officio", uff)}</div>`;
       return;
     }
     const righe = conBianche(r, r.elez && !r.ballo ? r.righe.filter(x=>x.v) : r.righe);

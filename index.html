@@ -2851,7 +2851,7 @@ function schedaMembro(m){
     <div class="fr">${campo("Indirizzo","indirizzo",m.indirizzo)}${campo("CAP","cap",m.cap)}
       ${campo("Città","citta",m.citta)}${campo("Provincia","provincia",m.provincia)}</div>
     <div class="fr">${campo("Professione","professione",m.professione)}${campo("Titolo di studio","titoloStudio",m.titoloStudio)}</div>
-    <div class="fr">${campo("Incarico al Campo","incaricoCampo",m.incaricoCampo||"","text",'placeholder="se ne ha uno, per esempio: Dipartimento giovani. Chi ha un incarico al Campo è delegato ex ufficio"')}</div>
+    <div class="fr">${campo("Incarico al Campo","incaricoCampo",m.incaricoCampo||"","text",'placeholder="se ne ha uno, per esempio: Dipartimento giovani. Chi ha un incarico al Campo è delegato ex officio"')}</div>
     <div class="fr">${campo("Cellulare","telefono",m.telefono)}${campo("Email","email",m.email,"email")}</div>
     <div class="fr">${scelta("Stato civile","statoCivile",m.statoCivile,["","Celibe/Nubile","Sposato/a","Vedovo/a","Altro"])}
       <div class="fl"><span class="lb">Fascia per il Campo</span><div class="au">${esc(fascia(m))}<span class="au-t">auto</span></div></div></div>
@@ -4938,7 +4938,7 @@ function collegaElezioni(v){
     const {el:mc} = modale({titolo:"Quale carica si vota?",corpo:
       `<div class="fr">${scelta("Carica","__c",libere[0],libere)}${campo("Quanti posti in tutto","__n",1,"number")}</div>
        ${scelta("Come si vota","__m",modoProposto("segreto"),MODI)}${sceltaInsieme()}${sceltaCandidati()}
-       <div class="avv n">Per il comitato e i delegati al Campo il numero comprende gli ex ufficio: con un comitato di 7 e 3 ex ufficio se ne eleggono 4.</div>
+       <div class="avv n">Per il comitato il numero comprende gli ex officio: con un comitato di 7 e 3 ex officio se ne eleggono 4. Per i delegati al Campo si eleggono tutti i posti scritti: gli ex officio si aggiungono.</div>
        <div class="avv n">Le cariche già votate in questo verbale non compaiono più. Per affiancare un'altra persona a un incarico già assegnato, usa un comitato o un'assemblea successiva.</div>`,
       azioni:[{testo:"Annulla",fn:()=>{}},{testo:"Aggiungi",cls:"pri",destra:true,fn:(d)=>{
         const c=leggiCandidati(d); if(!c) return false;
@@ -4954,9 +4954,10 @@ function collegaElezioni(v){
    Fuori dall'elenco: chi ha rinunciato, chi è stato escluso (per questa carica o per tutta la riunione)
    e chi è già stato eletto in un giro prima. */
 /* le elezioni nuove (unoAllaVolta) si votano un posto alla volta, e per comitato e delegati
-   il numero dei posti comprende gli ex ufficio: si eleggono solo i posti che restano */
+   il numero dei posti comprende gli ex officio: si eleggono solo i posti che restano */
 const verbaleDiElezione = e => DB.verbali.find(v=>(v.elezioni||[]).includes(e) || (v.prove||[]).includes(e));
-const quantiUfficio = (v,e) => v ? new Set(gruppoUfficio(v,e).flatMap(g=>g.ids)).size : 0;
+/* delegati al Campo: si eleggono tutti i posti scritti, gli ex officio si aggiungono */
+const quantiUfficio = (v,e) => v && e.carica!=="Delegati al Campo" ? new Set(gruppoUfficio(v,e).flatMap(g=>g.ids)).size : 0;
 const postiRimasti = (e, v=e.unoAllaVolta && verbaleDiElezione(e)) => Math.max(0, (e.quanti||1) - (e.eletti||[]).length - (e.unoAllaVolta ? quantiUfficio(v,e) : 0));
 /* e.insieme: scelta alla creazione, si votano tutti i posti rimasti insieme (ognuno scrive tanti nomi quanti i posti) */
 const unoPerVolta = e => !!e.unoAllaVolta && !e.insieme;
@@ -4964,8 +4965,8 @@ const postiGiro = (e, g) => g.posti || (unoPerVolta(e) ? 1 : e.quanti) || 1;
 /* il titolo della votazione e, sotto il nome di ogni eletto, il suo incarico */
 const nomeElezione = e => e.carica==="Membro di comitato" ? "Comitato" : e.carica;
 const nomeEletto = e => ({"Membro di comitato":"Membro del comitato", "Delegati al Campo":"Delegato al Campo"})[e.carica] || e.carica;
-/* delegati al Campo ex ufficio: chi ha un incarico al Campo e il dirigente. Se il dirigente ha anche
-   un incarico conta una volta sola: resta un posto in più da eleggere, il suo sostituto */
+/* delegati al Campo ex officio: chi ha un incarico al Campo e il dirigente. Se il dirigente ha anche
+   un incarico conta una volta sola. I posti da eleggere restano quelli scritti (04/12/2026) */
 function delegatiUfficio(v){
   const conInc = attivi().filter(m=>(m.incaricoCampo||"").trim());
   const dir = (v.elezioni||[]).find(x=>!x.prova && x.carica==="Dirigente" && (x.eletti||[]).length)?.eletti
@@ -4973,13 +4974,13 @@ function delegatiUfficio(v){
        conta il dirigente che entra in carica, non quello uscente */
     || chiHaAl("Dirigente", decorrenzaFutura(v.data) || v.data);
   const soloDir = dir.filter(id=>!conInc.some(m=>m.id===id));
-  return [...(soloDir.length?[{ids:soloDir, nota:"ex ufficio, come Dirigente", carica:"Dirigente", ufficio:true}]:[]),
-    ...conInc.map(m=>({ids:[m.id], nota:`ex ufficio, con l'incarico al Campo «${m.incaricoCampo.trim()}»`, carica:m.incaricoCampo.trim(), ufficio:true}))];
+  return [...(soloDir.length?[{ids:soloDir, nota:"ex officio, come Dirigente", carica:"Dirigente", ufficio:true}]:[]),
+    ...conInc.map(m=>({ids:[m.id], nota:`ex officio, con l'incarico al Campo «${m.incaricoCampo.trim()}»`, carica:m.incaricoCampo.trim(), ufficio:true}))];
 }
 const gruppoUfficio = (v,e) => { if(e.carica==="Delegati al Campo" && e.unoAllaVolta) return delegatiUfficio(v);
   if(e.carica!=="Membro di comitato") return [];
   return (v.elezioni||[]).filter(x=>!x.prova && ["Dirigente","Segretario","Tesoriere"].includes(x.carica) && (x.eletti||[]).length)
-    .map(x=>({ids:[...x.eletti], nota:"ex ufficio, come "+x.carica, carica:x.carica, ufficio:true})); };
+    .map(x=>({ids:[...x.eletti], nota:"ex officio, come "+x.carica, carica:x.carica, ufficio:true})); };
 const gruppiEsclusi = (v,e) => [...(e.prova ? [] : (v.esclusi||[])), ...(e.esclusi||[]), ...gruppoUfficio(v,e)];
 const sessoCarica = c => /diaconess/i.test(c||"") ? "F" : /diacon/i.test(c||"") ? "M" : null;
 const fuoriGara = (v,e) => { const s = sessoCarica(e.carica);
@@ -5065,7 +5066,11 @@ function dopoGiro(v, e, giro, magg, dopo, el, blocca){
   const sopra = L.filter(m=>voti(m.id)>=magg);
   let pre = sopra.slice(0,posti);
   if(sopra.length>posti){ const taglio = voti(sopra[posti].id); pre = pre.filter(m=>voti(m.id)>taglio); }
-  const preE = new Set(giro.spareggio ? [] : giro.eletti || (vecchia ? e.eletti : pre.map(m=>m.id)));
+  /* giro di designazione: nessuno è proposto eletto; restano in gara i primi N (con chi è pari all'ultimo) */
+  const des = !!giro.designa && !vecchia, dopoD = e.giri[e.giri.indexOf(giro)+1]?.candidati;
+  const primi = n => { n = Math.max(1, Math.min(L.length, n||1)); const taglio = voti(L[n-1].id); return new Set(L.filter(m=>voti(m.id)>=taglio).map(m=>m.id)); };
+  const nPrimi = giro.primi || (dopoD?.length) || Math.min(L.length, posti*2+2), tenuti = giro.deciso && dopoD ? new Set(dopoD) : primi(nPrimi);
+  const preE = new Set(giro.spareggio ? [] : giro.eletti || (vecchia ? e.eletti : des ? [] : pre.map(m=>m.id)));
   const piu = voti(L[0].id)>1;
   const giaAltrove = Object.fromEntries((giro.altrove||[]).map(a=>[a.id, a.carica]));
   /* fuori in automatico chi ha preso meno voti (tutti quelli a pari voti in fondo), se in gara ne restano abbastanza:
@@ -5075,10 +5080,10 @@ function dopoGiro(v, e, giro, magg, dopo, el, blocca){
   const togli = new Set(liberi>0 && nonE.length-bassi.length >= liberi+1 ? bassi.map(m=>m.id) : []);
   /* spareggio: il primo (senza maggioranza) va in finale, gli altri sono tutti pari e si votano fra loro.
      Nello spareggio chi raggiunge la maggioranza va in finale: non è eletto. */
-  const conFinale = !vecchia && (giro.spareggio || unoPerVolta(e) || (e.quanti||1)===1);
+  const conFinale = !vecchia && !des && (giro.spareggio || unoPerVolta(e) || (e.quanti||1)===1);
   const spar = conFinale && !giro.spareggio && liberi===1 && nonE.length>=3 && bassi.length===nonE.length-1 && voti(nonE[0].id)>minimo;
   const preN = new Set(giro.deciso ? (giro.inFinale||[]) : giro.spareggio ? (sopra.length && (sopra.length===1 || voti(sopra[0].id)>voti(sopra[1].id)) ? [sopra[0].id] : []) : spar ? [nonE[0].id] : []);
-  const stato0 = m => giaAltrove[m.id] ? "a" : preE.has(m.id) ? "e" : preN.has(m.id) ? "n" : (!giro.deciso && !vecchia && !spar && (togli.has(m.id) || (piu && voti(m.id)===1))) ? "f" : "r";
+  const stato0 = m => giaAltrove[m.id] ? "a" : preE.has(m.id) ? "e" : preN.has(m.id) ? "n" : des ? (tenuti.has(m.id) ? "r" : "f") : (!giro.deciso && !vecchia && !spar && (togli.has(m.id) || (piu && voti(m.id)===1))) ? "f" : "r";
   /* gli altri incarichi che si possono dare a questa persona: non ancora assegnati in questo verbale */
   const elenco = e.prova ? v.prove : v.elezioni, nomiCariche = e.prova ? INCARICHI_PROVA.map(c=>c[0]) : CARICHE;
   const altri = m => nomiCariche.filter(c=>c!==e.carica && (!sessoCarica(c) || sessoCarica(c)===m.sesso)
@@ -5090,9 +5095,12 @@ function dopoGiro(v, e, giro, magg, dopo, el, blocca){
   el.innerHTML = `<div class="pn"><div class="pn-h"><span class="lb">Dopo ${giro.spareggio?`lo spareggio (giro ${k+1}): chi va in finale`:`il giro ${k+1}: eletti e prossimo giro`}</span>
       ${deciso?`<button class="bt sm psh" data-dgapri>Cambia le scelte di questo giro</button>`:""}</div>
     <div class="pn-b" data-dgc ${deciso?"hidden":""}>
-     <div class="avv n">Per ogni nome scegli <b>Eletto</b>, <b>Resta in gara</b> per il prossimo giro, oppure <b>Fuori</b>. L'app propone eletto chi raggiunge la maggioranza di <b>${magg}</b>: decidi tu. Puoi segnare eletto anche chi è sotto la maggioranza, o più persone dei posti previsti, oppure dare a qualcuno un <b>altro incarico</b>: in quei casi scrivi il motivo. «Fuori» vale solo per il prossimo giro e non va nel verbale: l'app mette fuori chi ha preso meno voti, e puoi rimetterlo in gara.</div>
+     ${des?`<div class="avv n">È il <b>giro di designazione</b>: nessuno è eletto. Restano in gara i primi più votati, e se l'ultimo è a pari voti con altri restano tutti; gli altri sono <b>Fuori</b>. Nel prossimo giro ognuno vota <b>${posti}</b> ${posti===1?"nome":"nomi"} fra loro. Puoi cambiare il numero qui sotto o le scelte nome per nome.</div>
+     <div class="dg-primi" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0">Restano in gara i primi
+       <input class="i" type="number" data-dgp min="1" max="${L.length}" value="${Math.min(L.length,nPrimi)}" style="width:90px"> <span data-dgpn></span></div>`:`
+     <div class="avv n">Per ogni nome scegli <b>Eletto</b>, <b>Resta in gara</b> per il prossimo giro, oppure <b>Fuori</b>. L'app propone eletto chi raggiunge la maggioranza di <b>${magg}</b>: decidi tu. Puoi segnare eletto anche chi è sotto la maggioranza, o più persone dei posti previsti, oppure dare a qualcuno un <b>altro incarico</b>: in quei casi scrivi il motivo. «Fuori» vale solo per il prossimo giro e non va nel verbale: l'app mette fuori chi ha preso meno voti, e puoi rimetterlo in gara.</div>`}
      <div class="dg-l">${L.map(m=>{ const st=stato0(m); return `<div class="dg-r ${st}" data-dg="${m.id}">${avatar(m)}
-       <div class="g"><b>${esc(nomeMembro(m))}</b>${voti(m.id)>=magg?`<small>raggiunge la maggioranza</small>`:""}</div>
+       <div class="g"><b>${esc(nomeMembro(m))}</b>${voti(m.id)>=magg&&!des?`<small>raggiunge la maggioranza</small>`:""}</div>
        <span class="dg-v">${voti(m.id)}</span>${seg(m,st)}</div>`; }).join("")}</div>
      <div class="avv b" data-dgs style="margin-top:10px"></div>
      <div data-dgn hidden>${campo("Motivo della decisione (resta scritto nel verbale)","__mot","","area",'style="min-height:80px"')}</div>
@@ -5120,6 +5128,7 @@ function dopoGiro(v, e, giro, magg, dopo, el, blocca){
     const consiglio = resto<=0 ? "chiudi"
       : giro.spareggio ? (finN.length || nR<2 ? "rimasti" : "spareggio")
       : finN.length ? (nR>=2 ? "spareggio" : "rimasti")
+      : giro.designa && nR ? "rimasti"   // dopo la designazione si vota fra chi resta in gara
       : eletti.length ? "tutti" : nR && nR<L.length ? "rimasti" : "tutti";
     $$("[data-dgf]",el).forEach(b=>b.classList.toggle("pri", b.dataset.dgf===consiglio));
     $$("[data-dg]",el).forEach(r=>{ r.className = "dg-r "+st[r.dataset.dg]; $("[data-dga]",r).hidden = st[r.dataset.dg]!=="a"; });
@@ -5131,7 +5140,14 @@ function dopoGiro(v, e, giro, magg, dopo, el, blocca){
       altrove.length?`<br>Altro incarico: ${altrove.map(m=>`<b>${esc(nomeMembro(m))}</b> → ${esc($(`[data-dg="${m.id}"] [data-dga]`,el).value||"nessun incarico libero")}`).join(", ")}. Scrivi il motivo qui sotto.`:""}`;
     $("[data-dgn]",el).hidden = !sotto.length && resto>=0 && !altrove.length;
   };
-  el.addEventListener("change", aggiorna); aggiorna();
+  el.addEventListener("change", aggiorna);
+  const campoP = $("[data-dgp]",el);
+  const contaP = () => { const n = L.filter(m=>stati()[m.id]==="r").length; $("[data-dgpn]",el).innerHTML = `in gara: <b>${n}</b>${n>(num(campoP.value)||0)?" (con chi è a pari voti)":""}`; };
+  if(campoP){ campoP.addEventListener("input", ()=>{ if(!num(campoP.value)) return; const t = primi(num(campoP.value));
+      $$("[data-dg]",el).forEach(r=>{ const c = $("input:checked",r).value; if(c==="r"||c==="f") $(`input[value="${t.has(r.dataset.dg)?"r":"f"}"]`,r).checked = true; });
+      aggiorna(); contaP(); });
+    el.addEventListener("change", contaP); contaP(); }
+  aggiorna();
   function fine(d, modo){
     const err = t => nvErr(d,t);
     const st = stati(), eletti = L.filter(m=>st[m.id]==="e").map(m=>m.id), rimasti = L.filter(m=>st[m.id]==="r").map(m=>m.id);
@@ -5155,6 +5171,8 @@ function dopoGiro(v, e, giro, magg, dopo, el, blocca){
       e.postiAggiunti = [...(e.postiAggiunti||[]), {da:prima, a:e.quanti, nota, ora:oraOra()}];
       scriviCrono(v, e, `${e.carica}: gli eletti passano da ${prima} a ${e.quanti}. Motivo: ${nota}`);
     }
+    if(giro.designa && campoP) giro.primi = num(campoP.value)||undefined;
+    if(giro.designa && modo==="rimasti") scriviCrono(v, e, `${e.carica}: giro di designazione, restano in gara ${rimasti.map(nomeIntero).join(", ")}`);
     if(modo==="rimasti" && !rimasti.length && !finale.length && !giaFin.length) return err("Nessuno resta in gara: segna «Resta in gara» chi va al prossimo giro, oppure fai il giro con tutti.");
     annullaAltrove(v, e, giro);
     eleggi(v, e, giro, eletti, nota, magg);
@@ -5238,7 +5256,7 @@ function spoglio(v,idx){
             <tr><td>${modo==="alzata"?"Mani alzate sui nomi":"Voti ai nomi"}</td><td>${espressi}</td></tr>${posti>1||giro.no?`<tr><td>${giro.no?"Contrari":"Schede"}</td><td>${giro.no?giro.no:schede}</td></tr>`:""}
             <tr><td>${modo==="alzata"?"Astenuti":"Bianchi + nulli"}</td><td>${fuoriNome}</td></tr>
             <tr class="tt"><td>Maggioranza (metà + 1)</td><td>${magg}</td></tr>
-            ${(e.quanti||1)>1?`<tr><td>Posti${uff?` (ex ufficio ${uff})`:""}${e.eletti.length?` (già eletti ${e.eletti.length})`:""}</td><td>${e.quanti}</td></tr>
+            ${(e.quanti||1)>1?`<tr><td>Posti${uff?` (ex officio ${uff})`:""}${e.eletti.length?` (già eletti ${e.eletti.length})`:""}</td><td>${e.quanti}</td></tr>
               <tr><td>Nomi da votare in questo giro</td><td>${posti}</td></tr>`:""}
           </table></div></div>
           ${base!==adesso?`<div class="avv b">Adesso i presenti sono <b>${adesso}</b>: il prossimo giro si conta su di loro, con maggioranza <b>${Math.floor(adesso/2)+1}</b>.</div>`:""}
@@ -5319,7 +5337,7 @@ function bloccoElezioniStampa(v){
     return `<div class="elz">
       <span class="ca">${esc(nomeElezione(e))}</span>
       <span class="el${eletti.length?"":" no"}">${esc(eletti.join(" · ")||"carica non assegnata")}</span>
-      <span class="mo">${esc(modoNome(modoDi(e)))}${e.ora?" · ore "+esc(e.ora):""}${e.giri.length>1?` · ${e.giri.length} giri`:""}${e.insieme?" · tutti i posti insieme":""}</span>
+      <span class="mo">${esc(modoNome(modoDi(e)))}${e.ora?" · ore "+esc(e.ora):""}${e.giri.length>1?` · ${e.giri.length} giri`:""}${e.insieme?" · tutti i posti insieme":""}${e.designa?", dopo un giro di designazione":""}</span>
       ${(()=>{ let posto=1, k=0; const perPosto = unoPerVolta(e) && (e.quanti||1)>1;
        return e.giri.map((g,i)=>{
         k++; const pk=posto, gk=k; if(perPosto && (g.eletti||[]).length){ posto++; k=0; }
@@ -5329,14 +5347,15 @@ function bloccoElezioniStampa(v){
         const uno = voti.length===1 && !g.no && !g.bianchi && !g.nulli && !g.astenuti && tot===(v.presentiUscita ?? v.presentiApertura ?? (v.presenti||[]).length);
         const righe=voti.map(([id,n])=>`<tr><td>${gr(id,esc(nomeMembro(id)))}</td><td>${gr(id,uno?"unanime":n)}</td></tr>`).join("");
         if(!righe) return "";
-        const eti = perPosto ? `${pk}° posto, ${gk}° giro` : e.giri.length===1 ? "Votazione"
+        const eti = g.designa ? "Giro di designazione" : perPosto ? `${pk}° posto, ${gk}° giro` : e.giri.length===1 ? "Votazione"
           : i===0 ? "1° giro" : (i===e.giri.length-1 ? "Votazione finale" : `${i+1}° giro`);
         const p0 = e.giri.find(z=>z.presenti!=null)?.presenti;
         return `<span class="gt">${eti}${g.spareggio?", spareggio":""}${g.presenti!=null && g.presenti!==p0?` · presenti ${g.presenti}, maggioranza ${Math.floor(g.presenti/2)+1}`:""}</span><table>${righe}
           ${g.bianchi?`<tr><td>Bianchi</td><td>${g.bianchi}</td></tr>`:""}
           ${g.nulli?`<tr><td>Nulli</td><td>${g.nulli}</td></tr>`:""}
           ${g.astenuti?`<tr><td>Astenuti</td><td>${g.astenuti}</td></tr>`:""}${g.no?`<tr><td>Contrari</td><td>${g.no}</td></tr>`:""}</table>${
-          (g.inFinale||[]).length?`<p class="rin">In finale: ${esc(g.inFinale.map(nomeMembro).join(", "))}.</p>`:""}`;
+          (g.inFinale||[]).length?`<p class="rin">In finale: ${esc(g.inFinale.map(nomeMembro).join(", "))}.</p>`:""}${
+          g.designa && (e.giri[i+1]?.candidati||[]).length?`<p class="rin">Restano in gara: ${esc(e.giri[i+1].candidati.map(nomeMembro).join(", "))}.</p>`:""}`;
       }).join(""); })()}
       ${(v.votazioni||[]).filter(x=>x.padre?.carica===e.carica).map(x=>`<p class="rin">Durante l'elezione si è votato su «${esc(x.oggetto||"")}»: ${
         esc(x.opzioni.map(o=>`${o.testo} ${o.voti}`).join(", "))}${x.bianchi?`, bianchi ${x.bianchi}`:""}${x.astenuti?`, astenuti ${x.astenuti}`:""}. ${x.esito?`Esito: ${esc(x.esito)}.`:"Esito non ancora confermato."}</p>`).join("")}
@@ -5436,14 +5455,15 @@ function parolaEletto(chi, maiuscola){
   return maiuscola ? p[0].toUpperCase()+p.slice(1) : p;
 }
 /* con più posti: uno alla volta (una scheda, un nome) o tutti insieme (una scheda, tanti nomi quanti i posti) */
-const sceltaInsieme = () => `<div data-insq hidden>${scelta("Con più posti","__ins","uno",[["uno","Un posto alla volta: ogni scheda ha un nome"],["insieme","Tutti i posti insieme: ogni scheda ha tanti nomi quanti i posti"]])}</div>`;
+const sceltaInsieme = () => `<div data-insq hidden>${scelta("Con più posti","__ins","uno",[["uno","Un posto alla volta: ogni scheda ha un nome"],["insieme","Tutti i posti insieme: ogni scheda ha tanti nomi quanti i posti"],["designa","Prima un giro di designazione (ogni scheda ha un nome, nessuno è eletto), poi tutti i posti insieme fra i più votati"]])}</div>`;
 const leggiInsieme = d => { const s = $('[data-c="__ins"]',d), n = num($('[data-c="__n"]',d)?.value)||1;
-  return s && n>1 && s.value==="insieme" ? {insieme:true} : {}; };
+  return s && n>1 && s.value!=="uno" ? {insieme:true, ...(s.value==="designa"?{designa:true}:{})} : {}; };
 function collegaInsieme(el){ const n = $('[data-c="__n"]',el), q = $("[data-insq]",el); if(!n||!q) return;
   const vedi = () => { q.hidden = (num(n.value)||1) < 2; }; n.addEventListener("input", vedi); vedi(); }
-/* il primo giro di «tutti insieme» vota i posti da eleggere, senza gli ex ufficio */
+/* il primo giro di «tutti insieme» vota i posti da eleggere, senza gli ex officio */
 function primoGiroInsieme(e){ if(!e?.insieme) return;
   if(!e.giri.length) e.giri.push({voti:{},nulli:0,bianchi:0,astenuti:0});
+  if(e.designa) Object.assign(e.giri[0], {posti:1, designa:true});   // designazione: un nome a testa, nessuno eletto
   if(!e.giri[0].posti) e.giri[0].posti = Math.max(1, postiRimasti(e)); }
 /* i nomi spuntati: i soli candidati, oppure quelli da escludere (con il motivo) */
 function leggiCandidati(d){
@@ -8037,8 +8057,8 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.34";
-const AGGIORNATA_IL="30 novembre 2026";
+const VERSIONE_APP="26.35";
+const AGGIORNATA_IL="4 dicembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad
    si apre e funziona senza rete. Data e ora arrivano dall'orologio del dispositivo. */
@@ -9257,6 +9277,7 @@ function votoRisultato(c){
   const sopra = righe.filter(r=>r.v>=soglia && !fuori.has(r.m.id));
   let auto = sopra.slice(0, posti);
   if(sopra.length>posti) auto = auto.filter(r=>r.v>sopra[posti].v);
+  if(g.designa) auto = [];   // designazione: nessuno è eletto, si scelgono i più votati
   /* spareggio: chi vince va in finale, non è eletto. Anche un giro normale può mandare qualcuno in finale */
   const fin = (deciso ? (g.inFinale||[]) : g.spareggio && auto.length===1 ? [auto[0].m.id] : []).map(membro).filter(Boolean);
   if(g.spareggio || fin.length) return {righe, bianche:g.bianchi||0, nulli:g.nulli||0, schede:g.schede??righe.reduce((a,r)=>a+r.v,0)+(g.bianchi||0), soglia, vinti:[], deciso,
@@ -9264,6 +9285,7 @@ function votoRisultato(c){
   const vinti = dichiarati ? righe.filter(r=>dichiarati.includes(r.m.id)).map(r=>r.m) : auto.map(r=>r.m);
   return {righe, bianche:g.bianchi||0, nulli:g.nulli||0, schede:g.schede??righe.reduce((a,r)=>a+r.v,0)+(g.bianchi||0), soglia, vinti, tutti:tuttiEletti(vinti), deciso,
     esito: vinti.length ? ["si", `${parolaEletto(vinti,true)}: ${vinti.map(nomeMembro).join(", ")}`]
+      : g.designa ? ["pari", "Giro di designazione: si vota poi fra i più votati"]
       : deciso ? ["pari", "Nessun eletto in questo giro"] : ["pari", `Nessuno raggiunge la maggioranza di ${soglia}`]};
 }
 function votoBox(c){
@@ -9327,14 +9349,14 @@ function votoBox(c){
   const senza = votoSenzaTelefono();
   return testa(c.x?.prova||c.e?.prova?"Prova pronta per iniziare":"Pronta per iniziare", stato("","Da aprire")) +
     `<div class="tb-riga"><span class="tb-l">${c.x?"Opzioni":"Si vota fra"}</span>${chi}</div>
-     <div class="tb-riga"><span class="tb-l">Chi vota</span><span><b>${pronti}</b> telefoni pronti su <b>${pres}</b> presenti${nomi>1?` · ognuno deve scegliere <b>${nomi}</b> nomi${conBianca(c)?", oppure la scheda bianca":""}`:""}</span></div>
+     <div class="tb-riga"><span class="tb-l">Chi vota</span><span><b>${pronti}</b> telefoni pronti su <b>${pres}</b> presenti${c.giro?.designa?" · <b>giro di designazione</b>: ognuno sceglie un nome, nessuno è eletto":""}${nomi>1?` · ognuno deve scegliere <b>${nomi}</b> nomi${conBianca(c)?", oppure la scheda bianca":""}`:""}</span></div>
      <div class="tb-riga"><span class="tb-l">Scheda bianca</span><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-vbianca ${conBianca(c)?"checked":""}> Sul telefono si può lasciare la scheda bianca</label></div>
      ${senza.length?`<div class="tb-avv"><b>Senza telefono collegato (${senza.length}):</b> ${esc(senza.map(nomeMembro).join(", "))}.<br>Non potranno votare: collegali prima di aprire, dal riquadro «Telefoni per votare».</div>`:""}
      ${interrotta?`<div class="tb-avv">Una votazione era rimasta aperta quando l'app è stata chiusa: la chiave per aprire le sue schede non esiste più, quindi si ripete da capo.</div>`:""}
      <div class="tb-az">${altra?`<span class="tb-nota">C'è già un'altra votazione aperta: chiudi prima quella.</span>`
        :`<button class="bt pri" data-vapri ${pronti?"":"disabled"}>Apri la votazione sui telefoni</button>
          <a class="bt" href="${esc(indirizzoVoto("proiezione.html"))}" target="_blank" rel="noopener">Schermo di proiezione</a>
-         ${c.e && gruppoUfficio(c.v, c.e).length ? `<button class="bt" data-vuff>Mostra gli ex ufficio</button>` : ""}
+         ${c.e && gruppoUfficio(c.v, c.e).length ? `<button class="bt" data-vuff>Mostra gli ex officio</button>` : ""}
          <button class="bt gh dan" data-velimina style="margin-left:auto">Elimina questa votazione</button>`}</div>`;
 }
 const voTono = et => /^\s*(favorevol|s[iì]\s*$)/i.test(et) ? "fav" : RE_CONTRARI.test(et) ? "con" : "";
@@ -9370,7 +9392,7 @@ async function votoDomanda0(c){
   /* tanti nomi quanti sono i posti ancora da assegnare: tutti devono sceglierne proprio quel numero, oppure la scheda bianca */
   const max = Math.max(1, Math.min(postiGiro(c.e, c.giro), lista.length));
   const finale = c.giro.spareggio ? {finale:(c.giro.finalisti||[]).map(membro).filter(Boolean).map(nomeBreve).join(", ")} : {};
-  return {titolo:nomeElezione(c.e), max, min:max, prova, ballo:!!soli && c.e.giri.indexOf(c.giro)>0, proposto:null, opz, ...finale};
+  return {titolo:nomeElezione(c.e), max, min:max, prova, ballo:!!soli && c.e.giri.indexOf(c.giro)>0 && !c.e.giri[c.e.giri.indexOf(c.giro)-1]?.designa, designa:!!c.giro.designa, proposto:null, opz, ...finale};
 }
 async function votoApri(c){
   if(!votoPossibile()) return;
@@ -9464,8 +9486,8 @@ async function votoPerSchermo(c, d){
   for(const m of r.tutti || r.vinti) vinti.push(await carta(m));
   /* chi ha avuto un altro incarico da questa votazione (per esempio il 2° diacono) si vede insieme agli eletti */
   if(c.e) for(const a of (r.tutti ? c.e.giri : [c.giro]).flatMap(g=>g.altrove||[])){ const m = membro(a.id); if(m) vinti.push(await carta(m, a.carica)); }
-  /* nel comitato ci sono anche dirigente, segretario e tesoriere, ex ufficio: si vedono accanto agli eletti */
-  /* gli ex ufficio si vedono a parte, sotto gli eletti */
+  /* nel comitato ci sono anche dirigente, segretario e tesoriere, ex officio: si vedono accanto agli eletti */
+  /* gli ex officio si vedono a parte, sotto gli eletti */
   const uff = c.e && vinti.length ? await carteUfficio(c.v, c.e) : [];
   return {titolo:d.titolo, ballo:!!d.ballo, prova:!!d.prova, elez:!c.x, carica:c.e?nomeEletto(c.e):"", max:d.max, fc:!!r.fc, soglia:r.soglia,
     bianche:r.bianche, schede:r.schede, esito:r.esito, vinta:r.opzVinta||null, vinti, uff, righe:r.righe.map(x=>({et:x.et, v:x.v})),
@@ -9477,11 +9499,11 @@ async function carteUfficio(v, e){
   for(const g of gruppoUfficio(v, e)) for(const id of g.ids){ const m = membro(id); if(m) L.push({nome:nomeBreve(m), et:nomeBreve(m), foto:await miniatura(m,320), f:m.sesso==="F", carica:g.carica}); }
   return L;
 }
-/* prima di cominciare a votare comitato o delegati, sullo schermo e sui telefoni si vedono gli ex ufficio */
+/* prima di cominciare a votare comitato o delegati, sullo schermo e sui telefoni si vedono gli ex officio */
 async function votoMostraUfficio(c){
   const vinti = await carteUfficio(c.v, c.e);
-  await FB.updateDoc(D("sessioni", VOTO.s), {stato:"risultato", domanda:null, chiave:null, risultato:{titolo:nomeElezione(c.e), k:"Ex ufficio", elez:true, ballo:false, prova:!!c.e.prova,
-    carica:nomeEletto(c.e), max:1, fc:false, soglia:0, bianche:0, schede:0, esito:["si","Ex ufficio"], vinta:null, vinti:[], uff:vinti, righe:[], proposto:null, chi:"uff:"+(c.e.id||c.e.carica)}});
+  await FB.updateDoc(D("sessioni", VOTO.s), {stato:"risultato", domanda:null, chiave:null, risultato:{titolo:nomeElezione(c.e), k:"Ex officio", elez:true, ballo:false, prova:!!c.e.prova,
+    carica:nomeEletto(c.e), max:1, fc:false, soglia:0, bianche:0, schede:0, esito:["si","Ex officio"], vinta:null, vinti:[], uff:vinti, righe:[], proposto:null, chi:"uff:"+(c.e.id||c.e.carica)}});
 }
 /* votazione su un punto nato durante un'altra: il giro aperto si annulla (la chiave si perde) e si rifà dopo */
 async function votoAnnulla(){

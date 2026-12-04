@@ -373,7 +373,7 @@ function disegna(){
       }
     } else {
       const conFoto = d.opz.some(o=>o.membro), bi = scelta[0]==="__b";
-      h = `<div><div class="st-q">${d.prova?"<b>PROVA</b>":""}${d.finale!=null?"Spareggio":d.ballo?"Ballottaggio":"Votazione"}</div><div class="st-tit">${esc(d.titolo)}</div>${d.finale?`<div class="st-q">Già in finale: ${esc(d.finale)}</div>`:""}
+      h = `<div><div class="st-q">${d.prova?"<b>PROVA</b>":""}${d.finale!=null?"Spareggio":d.designa?"Designazione: scegli un nome":d.ballo?"Ballottaggio":"Votazione"}</div><div class="st-tit">${esc(d.titolo)}</div>${d.finale?`<div class="st-q">Già in finale: ${esc(d.finale)}</div>`:""}
           ${d.proposto?`<div class="st-prop">${foto(d.proposto,"ft p")}<div><small>Candidato proposto</small><b>${esc(d.proposto.nome)}</b></div></div>`
             :`<span class="st-quanti">${d.max===1?"Scegline uno":(d.min||1)>=d.max?`Scegline ${d.max}`:`Scegline fino a ${d.max}`}</span>`}</div>
         ${d.opz.length>6?`<label class="st-cerca">${IC.cerca}<input class="st-in" id="cerca" placeholder="Cerca un nome" value="${esc(cerca)}" aria-label="Cerca un nome"></label>`:""}
@@ -400,7 +400,7 @@ function risultato(r){
         ${(r.vinti.length?r.vinti:[r.proposto]).map(m=>`<div class="st-el-c">${foto(m,"ft e")}<div><b>${esc(m.nome)}</b><span>${esc(m.carica||r.carica||"")}</span></div></div>`).join("")}</div>`
       : prop ? `<div class="st-el prop ${prop.cls}"><small>${esc(prop.k)}</small><div class="st-el-c"><div class="st-el-ic">${IC[prop.ic]}</div><div><b>${esc(prop.titolo)}</b></div></div></div>`
       : (r.uff||[]).length ? "" : `<div class="st-el no"><small>${esc(r.esito[1])}</small></div>`}
-    ${(r.uff||[]).length ? `<div class="st-el"><small>Ex ufficio</small>${r.uff.map(m=>`<div class="st-el-c">${foto(m,"ft e")}<div><b>${esc(m.nome)}</b><span>${esc(m.carica||"")}</span></div></div>`).join("")}</div>` : ""}
+    ${(r.uff||[]).length ? `<div class="st-el"><small>Ex officio</small>${r.uff.map(m=>`<div class="st-el-c">${foto(m,"ft e")}<div><b>${esc(m.nome)}</b><span>${esc(m.carica||"")}</span></div></div>`).join("")}</div>` : ""}
     <div class="st-rr">${righe.map(x=>`<div class="${x.bianca?"bianca":""} ${tono(x.et)} ${!x.bianca&&primi.includes(x.et)?"ok":""}"><span>${esc(x.et)}</span><em>${x.v}</em><i><b style="width:${x.v/max*100}%"></b>${r.soglia?`<u style="left:min(${r.soglia/max*100}%, calc(100% - 2px))"></u>`:""}</i></div>`).join("")}</div>
     ${r.soglia?`<div class="st-magg">La linea tratteggiata è la maggioranza: ${r.soglia} voti.</div>`:""}`;
 }
