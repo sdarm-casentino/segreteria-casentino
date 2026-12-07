@@ -1120,6 +1120,9 @@ function primaEntrata(m){ return eventiOrdinati(m).find(e=>e.tipo in ENTRATE) ||
 function eta(m){ if(!m.nato) return null; const d=new Date(m.nato+"T12:00:00");
   const o=new Date(); let e=o.getFullYear()-d.getFullYear();
   if(o.getMonth()<d.getMonth()||(o.getMonth()===d.getMonth()&&o.getDate()<d.getDate())) e--; return e; }
+/* lo stato civile si salva neutro («Sposato/a») e si mostra al maschile o al femminile */
+const civile = (v,sesso) => ({"Celibe/Nubile":sesso==="F"?"Nubile":"Celibe","Sposato/a":sesso==="F"?"Sposata":"Sposato",
+  "Vedovo/a":sesso==="F"?"Vedova":"Vedovo"})[v] || v || "";
 function fascia(m){ const e=eta(m); if(e===null) return "Adulto (manca la data di nascita)";
   if(e<13) return "Bambino"; if(e<=17) return "Giovane 13–17"; if(e<=20) return "Giovane adulto 18–20"; return "Adulto"; }
 
@@ -2863,7 +2866,7 @@ function schedaMembro(m){
       ${campo("Dal (anno)","incaricoCampoDal",m.incaricoCampoDal||"","text",'inputmode="numeric" maxlength="4" placeholder="2026"')}
       ${campo("Al (anno)","incaricoCampoAl",m.incaricoCampoAl||"","text",'inputmode="numeric" maxlength="4" placeholder="2028"')}</div>
     <div class="fr">${campo("Cellulare","telefono",m.telefono)}${campo("Email","email",m.email,"email")}</div>
-    <div class="fr">${scelta("Stato civile","statoCivile",m.statoCivile,["","Celibe/Nubile","Sposato/a","Vedovo/a","Altro"])}
+    <div class="fr">${scelta("Stato civile","statoCivile",m.statoCivile,["","Celibe/Nubile","Sposato/a","Vedovo/a","Altro"].map(v=>[v,civile(v,m.sesso)]))}
       <div class="fl"><span class="lb">Fascia per il Campo</span><div class="au">${esc(fascia(m))}<span class="au-t">auto</span></div></div></div>
     <label style="display:flex;align-items:center;gap:10px;font-size:14.6px;padding:4px 0">
       <input type="checkbox" data-c="pastore" ${m.pastore?"checked":""}> È pastore
@@ -3374,7 +3377,7 @@ function fogliaScheda(m, anni=[String(annoCorrente())]){
       ${r("Residenza", [m.indirizzo,[m.cap,m.citta].filter(Boolean).join(" "),m.provincia?"("+m.provincia+")":""].filter(Boolean).map(esc).join(", "))}
       ${r("Professione", esc(m.professione))}
       ${r("Titolo di studio", esc(m.titoloStudio))}
-      ${r("Stato civile", esc(m.statoCivile))}
+      ${r("Stato civile", esc(civile(m.statoCivile,m.sesso)))}
       ${r("Cellulare", esc(m.telefono))}
       ${r("Email", esc(m.email))}
     </table>
@@ -3403,10 +3406,12 @@ function fogliaScheda(m, anni=[String(annoCorrente())]){
       ${r("Coniuge", coniuge?esc(nomeMembro(coniuge)):"")}
       ${r("Figli", figli.length?figli.map(x=>esc(nomeMembro(x))+(x.nato?` (${new Date(x.nato+"T12:00:00").getFullYear()})`:"")).join("<br>"):"")}
     </table>`:""}
-    ${car.length||m.incaricoCampo?`<h6>Incarichi ricoperti</h6><table class="el2"><tr><th>Anno</th><th>Carica</th><th>Dal</th><th>Al</th></tr>
-      ${m.incaricoCampo?`<tr><td>${esc([m.incaricoCampoDal,m.incaricoCampoAl].filter(Boolean).join("–"))}</td><td>${esc(m.incaricoCampo)} — Campo</td>
-        <td>${esc(m.incaricoCampoDal||"")}</td><td>${esc(m.incaricoCampoAl||"in corso")}</td></tr>`:""}
-      ${car.map(i=>`<tr><td>${i.anno}</td><td>${esc(i.carica)}</td><td>${dataIT(i.dal)}</td><td>${i.al?dataIT(i.al):"in corso"}</td></tr>`).join("")}
+    ${car.length?`<h6>Incarichi nella chiesa locale</h6><table class="el2"><colgroup><col style="width:60%"><col style="width:20%"><col style="width:20%"></colgroup><tr><th>Carica</th><th>Dal</th><th>Al</th></tr>
+      ${car.map(i=>`<tr><td>${esc(i.carica)}</td><td>${dataIT(i.dal)}</td><td>${i.al?dataIT(i.al):"in corso"}</td></tr>`).join("")}
+    </table>`:""}
+    ${m.incaricoCampo?`<h6>Incarichi al Campo</h6><table class="el2"><colgroup><col style="width:60%"><col style="width:20%"><col style="width:20%"></colgroup><tr><th>Carica</th><th>Dal</th><th>Al</th></tr>
+      <tr><td>${esc(m.incaricoCampo)}</td>
+        <td>${esc(m.incaricoCampoDal||"")}</td><td>${esc(m.incaricoCampoAl||"in corso")}</td></tr>
     </table>`:""}
     ${m.note?`<h6>Note</h6><p style="margin:0">${esc(m.note)}</p>`:""}
     ${piedeFoglio(`scheda di ${nomeMembro(m)}`)}
@@ -8090,7 +8095,7 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.40";
+const VERSIONE_APP="26.41";
 const AGGIORNATA_IL="7 dicembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad
