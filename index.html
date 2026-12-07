@@ -6004,6 +6004,8 @@ function etaOspite(id, quando){
 }
 /* «presente» senza altre precisazioni = presente a una delle funzioni del mattino */
 const presentiSabato = s => [...new Set(MATTINA.flatMap(k=>s.f[k]||[]))];
+/* la Santa Cena a volte si prende dopo il programma di pomeriggio: si sceglie fra tutti i presenti della giornata. */
+const presentiCena = s => [...new Set([...presentiSabato(s), ...(s.f.pomeriggio||[])])];
 const ospitiSabato   = s => [...new Set(MATTINA.flatMap(k=>s.osp[k]||[]))];
 const anonSabato     = s => Math.max(0,...MATTINA.map(k=>sommaFasce((s.anon||{})[k])));
 /* «quanti erano» = il momento più pieno della giornata, membri e ospiti insieme,
@@ -6566,7 +6568,7 @@ function segnaSabato(){
             <div class="vg fasce" style="padding:4px 14px 12px">${FASCE.map(([k,n])=>
               pulsanteVoto(n, ((s.anon||{})[sabFunz]||{})[k]||0, "a_"+k)).join("")}</div>
           </div></div>
-        ${s.santaCena?(()=>{ const pres=presentiSabato(s).map(membro).filter(Boolean).sort(perNome);
+        ${s.santaCena?(()=>{ const pres=presentiCena(s).map(membro).filter(Boolean).sort(perNome);
           const cena=new Set(s.cena||[]);
           return `<div class="pn gro"><div class="pn-h"><span class="lb">Chi ha partecipato alla Santa Cena</span>
             <span class="cp v">${cena.size} di ${pres.length}</span>
@@ -6575,7 +6577,7 @@ function segnaSabato(){
             `<div class="pchip ${cena.has(m.id)?"si":"no"}">
               <div style="flex:1;min-width:0"><div class="nm">${esc(nomeMembro(m))}</div></div>
               <button class="tg ${cena.has(m.id)?"on":""}" data-cn="${m.id}"></button></div>`).join("")}</div>`
-            :'<div class="vuoto">Prima segna chi è presente al mattino: la Santa Cena si spunta fra loro.</div>'}</div></div>`; })():""}
+            :'<div class="vuoto">Prima segna chi è presente, al mattino o al pomeriggio: la Santa Cena si spunta fra loro.</div>'}</div></div>`; })():""}
       </div>
     </div>`}`}
   </div>`);
@@ -6625,7 +6627,7 @@ function segnaSabato(){
   $$("[data-cn]").forEach(b=>b.onclick=()=>{ const id=b.dataset.cn, l=s.cena=s.cena||[];
     const i=l.indexOf(id); if(i<0) l.push(id); else l.splice(i,1); salva(); disegna(); });
   $("[data-ctutti]")?.addEventListener("click",()=>{
-    s.cena=presentiSabato(s).slice(); salva(); disegna(); });
+    s.cena=presentiCena(s); salva(); disegna(); });
   $("[data-cnessuno]")?.addEventListener("click",()=>{ s.cena=[]; salva(); disegna(); });
 }
 /* un ospite si aggiunge in due tocchi, mentre la gente entra: nome ed età all'incirca.
@@ -8057,8 +8059,8 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.35";
-const AGGIORNATA_IL="4 dicembre 2026";
+const VERSIONE_APP="26.36";
+const AGGIORNATA_IL="7 dicembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad
    si apre e funziona senza rete. Data e ora arrivano dall'orologio del dispositivo. */
