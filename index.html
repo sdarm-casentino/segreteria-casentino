@@ -1120,7 +1120,7 @@ function primaEntrata(m){ return eventiOrdinati(m).find(e=>e.tipo in ENTRATE) ||
 function eta(m){ if(!m.nato) return null; const d=new Date(m.nato+"T12:00:00");
   const o=new Date(); let e=o.getFullYear()-d.getFullYear();
   if(o.getMonth()<d.getMonth()||(o.getMonth()===d.getMonth()&&o.getDate()<d.getDate())) e--; return e; }
-function fascia(m){ const e=eta(m); if(e===null) return "— manca la data di nascita";
+function fascia(m){ const e=eta(m); if(e===null) return "Adulto (manca la data di nascita)";
   if(e<13) return "Bambino"; if(e<=17) return "Giovane 13–17"; if(e<=20) return "Giovane adulto 18–20"; return "Adulto"; }
 
 /* famiglia: le relazioni si tengono da una parte sola e si ricavano dall'altra */
@@ -6810,7 +6810,8 @@ VISTE.campo=()=>{
   const uscite=mv["trasferimento-out"]+mv.esclusione+mv.dimissioni+mv.decesso;
   const vivi=DB.membri.filter(m=>{ const ev=eventiOrdinati(m).filter(e=>e.data&&e.data<=fine);
     return !ev.length || !(ev[ev.length-1].tipo in USCITE); });
-  const perEta=f=>vivi.filter(m=>{const e=eta(m); return e!==null&&f(e);}).length;
+  /* chi non ha la data di nascita va al Campo fra gli adulti */
+  const perEta=f=>vivi.filter(m=>f(eta(m)??21)).length;
   const ministri=DB.membri.filter(m=>m.pastore&&eDentro(m));
   const n=(k,def=0)=>M[k]!==undefined?M[k]:def;
   const ri=(et,k)=>`<tr><td>${et}</td><td><input type="number" data-m="${k}" value="${n(k)}"></td></tr>`;
@@ -8089,7 +8090,7 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.39";
+const VERSIONE_APP="26.40";
 const AGGIORNATA_IL="7 dicembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad
