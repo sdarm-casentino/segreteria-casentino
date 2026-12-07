@@ -5985,8 +5985,9 @@ function collegaOmonimi(){
     if(c.length===1) o.membroId=c[0].id;
   });
 }
-/* c'era quel sabato: da membro o da ospite, senza distinzione */
-const alSabato = (s,id) => presentiSabato(s).includes(id) || ospitiSabato(s).some(o=>ospite(o)?.membroId===id);
+/* c'era quel sabato: da membro o da ospite, al mattino o al pomeriggio (chi viene solo al
+   pomeriggio, per esempio per la Santa Cena, quel sabato c'era). */
+const alSabato = (s,id) => presentiCena(s).includes(id) || ospitiCena(s).some(o=>ospite(o)?.membroId===id);
 /* un sabato conta per un membro se allora era membro, o se quel giorno c'era */
 const sabatoConta = (s,m) => dentroAl(m,s.data) || alSabato(s,m.id);
 /* gli ospiti da proporre in una data: non i tolti, non chi quel giorno è già fra i membri. Chi è segnato resta. */
@@ -6443,7 +6444,7 @@ function segnaProgrammaExtra(){
    Ripetere gli stessi venti nomi quattro volte non si leggeva; così si vede
    a colpo d'occhio chi c'era tutta la mattina e chi è arrivato dopo. */
 function dettaglioSabato(s){
-  const pres=presentiSabato(s);
+  const pres=presentiCena(s);
   const elenco=membriAlGiorno(s.data, pres);
   const dentro=elenco.filter(m=>pres.includes(m.id));
   const fuori=elenco.filter(m=>!alSabato(s,m.id));
@@ -6469,7 +6470,8 @@ function dettaglioSabato(s){
             ${FUNZIONI.map(([k,n])=>`<th title="${esc(n)} · ${ORARI[k]}">${esc(BREVE_FUNZ[k])}
               <span>${totaleFunzione(s,k)}</span><i>${esc(ORARI[k])}</i></th>`).join("")}</tr>
           ${dentro.map(m=>{ const st=statoSabato(s,m.id);
-            const nota = st.stato==="parziale"
+            const nota = !st.dove.length ? `<span class="rit">solo al pomeriggio</span>`
+              : st.stato==="parziale"
               ? `<span class="rit">${st.ritardo?(m.sesso==="F"?"arrivata più tardi":"arrivato più tardi"):"solo una parte"}</span>` : "";
             return riga(nomeMembro(m), k=>(s.f[k]||[]).includes(m.id), null, nota);}).join("")}
           ${ospPres.map(id=>riga(nomeOspite(id)+" — ospite", k=>(s.osp[k]||[]).includes(id), "osp")).join("")}
@@ -8062,7 +8064,7 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.37";
+const VERSIONE_APP="26.38";
 const AGGIORNATA_IL="7 dicembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad
