@@ -6006,6 +6006,8 @@ function etaOspite(id, quando){
 const presentiSabato = s => [...new Set(MATTINA.flatMap(k=>s.f[k]||[]))];
 /* la Santa Cena a volte si prende dopo il programma di pomeriggio: si sceglie fra tutti i presenti della giornata. */
 const presentiCena = s => [...new Set([...presentiSabato(s), ...(s.f.pomeriggio||[])])];
+/* anche gli ospiti con nome presenti in qualunque momento della giornata possono prendere la Santa Cena. */
+const ospitiCena = s => [...new Set(Object.values(s.osp||{}).flat())];
 const ospitiSabato   = s => [...new Set(MATTINA.flatMap(k=>s.osp[k]||[]))];
 const anonSabato     = s => Math.max(0,...MATTINA.map(k=>sommaFasce((s.anon||{})[k])));
 /* «quanti erano» = il momento più pieno della giornata, membri e ospiti insieme,
@@ -6568,16 +6570,17 @@ function segnaSabato(){
             <div class="vg fasce" style="padding:4px 14px 12px">${FASCE.map(([k,n])=>
               pulsanteVoto(n, ((s.anon||{})[sabFunz]||{})[k]||0, "a_"+k)).join("")}</div>
           </div></div>
-        ${s.santaCena?(()=>{ const pres=presentiCena(s).map(membro).filter(Boolean).sort(perNome);
-          const cena=new Set(s.cena||[]);
+        ${s.santaCena?(()=>{ const pres=[...presentiCena(s).map(membro).filter(Boolean).sort(perNome).map(m=>({id:m.id,nome:nomeMembro(m)})),
+            ...ospitiCena(s).map(ospite).filter(Boolean).sort((a,b)=>a.nome.localeCompare(b.nome)).map(o=>({id:o.id,nome:o.nome,osp:1}))];
+          const cena=new Set((s.cena||[]).filter(id=>pres.some(p=>p.id===id)));
           return `<div class="pn gro"><div class="pn-h"><span class="lb">Chi ha partecipato alla Santa Cena</span>
             <span class="cp v">${cena.size} di ${pres.length}</span>
             <button class="bt sm" data-ctutti>Tutti</button><button class="bt sm" data-cnessuno>Nessuno</button></div>
           <div class="pn-b t0">${pres.length?`<div class="pgrid">${pres.map(m=>
             `<div class="pchip ${cena.has(m.id)?"si":"no"}">
-              <div style="flex:1;min-width:0"><div class="nm">${esc(nomeMembro(m))}</div></div>
+              <div style="flex:1;min-width:0"><div class="nm">${esc(m.nome)}</div>${m.osp?'<div class="ru">ospite</div>':""}</div>
               <button class="tg ${cena.has(m.id)?"on":""}" data-cn="${m.id}"></button></div>`).join("")}</div>`
-            :'<div class="vuoto">Prima segna chi è presente, al mattino o al pomeriggio: la Santa Cena si spunta fra loro.</div>'}</div></div>`; })():""}
+            :'<div class="vuoto">Prima segna chi è presente, al mattino o al pomeriggio, membri e ospiti con nome: la Santa Cena si spunta fra loro.</div>'}</div></div>`; })():""}
       </div>
     </div>`}`}
   </div>`);
@@ -6627,7 +6630,7 @@ function segnaSabato(){
   $$("[data-cn]").forEach(b=>b.onclick=()=>{ const id=b.dataset.cn, l=s.cena=s.cena||[];
     const i=l.indexOf(id); if(i<0) l.push(id); else l.splice(i,1); salva(); disegna(); });
   $("[data-ctutti]")?.addEventListener("click",()=>{
-    s.cena=presentiCena(s); salva(); disegna(); });
+    s.cena=[...presentiCena(s), ...ospitiCena(s)]; salva(); disegna(); });
   $("[data-cnessuno]")?.addEventListener("click",()=>{ s.cena=[]; salva(); disegna(); });
 }
 /* un ospite si aggiunge in due tocchi, mentre la gente entra: nome ed età all'incirca.
@@ -8059,7 +8062,7 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.36";
+const VERSIONE_APP="26.37";
 const AGGIORNATA_IL="7 dicembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad
