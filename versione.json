@@ -1,8 +1,9 @@
 {
-  "versione": "26.38",
+  "versione": "26.39",
   "data": "dicembre 2026",
   "novita": [
-    "Presenze del sabato: chi è segnato solo al programma di pomeriggio ora conta come presente quel sabato (ultimo sabato nella scheda del membro, assenze di fila, statistiche). Nel dettaglio del sabato compare con «solo al pomeriggio».",
-    "Santa Cena: si possono spuntare anche i presenti del pomeriggio e gli ospiti con nome. Vale anche per i sabati già segnati."
+    "Scheda del membro esportata: prima di esportarla scegli gli anni (di solito quello in corso, ma puoi aggiungerne altri). Per ogni anno: sabati, assemblee, Santa Cena e quante volte ha predicato.",
+    "Nella scheda esportata non ci sono più la fascia per il Campo e le presenze per trimestre. L'incarico al Campo sta fra gli incarichi ricoperti, con gli anni (nella scheda del membro ci sono «Dal» e «Al»). Titoli più visibili e righe più staccate.",
+    "Presenze del sabato: chi è segnato solo al programma di pomeriggio conta come presente quel sabato. Nella Santa Cena si possono spuntare anche i presenti del pomeriggio e gli ospiti con nome."
   ]
 }

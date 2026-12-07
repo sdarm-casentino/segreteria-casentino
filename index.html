@@ -566,6 +566,9 @@ table.t2 tr.sz td{background:var(--sup2);font-family:var(--mono);font-size:10.6p
 .foglio .uff{border:.5px solid #C9C9C1;border-radius:3px;padding:7px 10px;break-inside:avoid}
 .foglio .uff .ls{margin-bottom:3px}
 .foglio .uff table.dati td{padding:1.5px 0;font-size:.95em}
+.foglio.scheda h6{font-size:11.5px;font-weight:700;color:#17369B;letter-spacing:.12em;border-bottom:1px solid #17369B;padding-bottom:4px;margin:24px 0 8px}
+.foglio.scheda table.dati td,.foglio.scheda table.el2 td{padding-top:5px;padding-bottom:6px}
+.foglio.scheda table.el2 th{padding-bottom:6px}
 .foglio .ritratto{width:92px;height:92px;border-radius:4px;object-fit:cover;border:.5px solid #C9C9C1}
 .foglio table.el2 tr{break-inside:avoid}
 .foglio table.el2 td.ft{width:40px;padding-right:8px}
@@ -1206,7 +1209,7 @@ const VUOTI_VERBALE={straordinario:false, numero:null, iniziato:false, oraApertu
 const VUOTI_MEMBRO={cognome:"", nome:"", conosciuto:"", sesso:"M", nato:"", cittadinanza:"", telefono:"", email:"",
   cittaNascita:"", professione:"", titoloStudio:"", statoCivile:"", indirizzo:"", cap:"", citta:"",
   provincia:"", padreId:"", madreId:"", coniugeId:"", foto:null, firma:null, pastore:false, incaricoCampo:"",
-  note:"", storico:[]};
+  incaricoCampoDal:"", incaricoCampoAl:"", note:"", storico:[]};
 const VUOTI_EVENTO={tipo:"battesimo", data:"", officiante:"", luogo:"", chiesa:"", note:"",
   letteraId:null, allegati:[]};
 const VUOTI_LETTERA={anno:new Date().getFullYear(), numero:1, tipo:"Altro", oggetto:"", destinatario:"",
@@ -1244,6 +1247,8 @@ function normalizza(){
   if(!Array.isArray(DB.letturaPrep.verbaliIds)) DB.letturaPrep.verbaliIds=[];
   if(!Array.isArray(DB.letturaPrep.nascoste)) DB.letturaPrep.nascoste=[];
   DB.membri.forEach(m=>{ if(!m.id) m.id=uid(); riempi(m, VUOTI_MEMBRO);
+    /* ponytail: gli incarichi al Campo scritti prima della 26.39 sono del mandato 2026-2028 */
+    if(m.incaricoCampo && !m.incaricoCampoDal && !m.incaricoCampoAl){ m.incaricoCampoDal="2026"; m.incaricoCampoAl="2028"; }
     m.storico.forEach(e=>{ if(!e.id) e.id=uid(); riempi(e, VUOTI_EVENTO); }); });
   DB.lettere.forEach(l=>{ if(!l.id) l.id=uid(); riempi(l, VUOTI_LETTERA); });
   /* programmi facoltativi oltre al sabato (venerdì, domenica…): aggiunti a mano con «+ Programma» */
@@ -2025,7 +2030,10 @@ async function telaioPdf(html){
       #pdf-corpo .foglio .rpz-tab td{padding-top:0;padding-bottom:9px}
       #pdf-corpo .foglio .rpz-n small{margin-top:9px}
       #pdf-corpo .foglio .rpz-f{top:12px}
-      #pdf-corpo .foglio .rpz-tot b{margin-bottom:8px}</style></head>
+      #pdf-corpo .foglio .rpz-tot b{margin-bottom:8px}
+      #pdf-corpo .foglio.scheda table.dati td,#pdf-corpo .foglio.scheda table.el2 td{padding-top:2px;padding-bottom:12px}
+      #pdf-corpo .foglio.scheda table.el2 th{padding-bottom:11px}
+      #pdf-corpo .foglio.scheda h6{padding-bottom:10px}</style></head>
     <body><div id="stampa">
       <div id="pdf-rh"><div class="rh${annullato?" ann":""}">${annullato
         ? "Segreteria Casentino · verbale annullato" : "Segreteria Casentino"}</div></div>
@@ -2851,7 +2859,9 @@ function schedaMembro(m){
     <div class="fr">${campo("Indirizzo","indirizzo",m.indirizzo)}${campo("CAP","cap",m.cap)}
       ${campo("Città","citta",m.citta)}${campo("Provincia","provincia",m.provincia)}</div>
     <div class="fr">${campo("Professione","professione",m.professione)}${campo("Titolo di studio","titoloStudio",m.titoloStudio)}</div>
-    <div class="fr">${campo("Incarico al Campo","incaricoCampo",m.incaricoCampo||"","text",'placeholder="se ne ha uno, per esempio: Dipartimento giovani. Chi ha un incarico al Campo è delegato ex officio"')}</div>
+    <div class="fr">${campo("Incarico al Campo","incaricoCampo",m.incaricoCampo||"","text",'placeholder="se ne ha uno, per esempio: Dipartimento giovani. Chi ha un incarico al Campo è delegato ex officio"')}
+      ${campo("Dal (anno)","incaricoCampoDal",m.incaricoCampoDal||"","text",'inputmode="numeric" maxlength="4" placeholder="2026"')}
+      ${campo("Al (anno)","incaricoCampoAl",m.incaricoCampoAl||"","text",'inputmode="numeric" maxlength="4" placeholder="2028"')}</div>
     <div class="fr">${campo("Cellulare","telefono",m.telefono)}${campo("Email","email",m.email,"email")}</div>
     <div class="fr">${scelta("Stato civile","statoCivile",m.statoCivile,["","Celibe/Nubile","Sposato/a","Vedovo/a","Altro"])}
       <div class="fl"><span class="lb">Fascia per il Campo</span><div class="au">${esc(fascia(m))}<span class="au-t">auto</span></div></div></div>
@@ -3011,9 +3021,22 @@ function collegaScheda(m){
   $$("[data-alladd]",root).forEach(b=>b.onclick=()=>aggiungiAllegato(m, m.storico.find(e=>e.id===b.dataset.alladd)));
   $("[data-esci]",root)?.addEventListener("click",()=>registraMovimento(m.id));
   $("[data-rientra]",root)?.addEventListener("click",()=>registraRientro(m.id));
-  $("[data-espscheda]")?.addEventListener("click",()=>esporta({
-    nome:`scheda-${nomeMembro(m).replace(/\s+/g,"-").toLowerCase()}`, titolo:`Scheda di ${nomeMembro(m)}`,
-    foglio:()=>fogliaScheda(m)}));
+  $("[data-espscheda]")?.addEventListener("click",()=>{
+    const oggi=String(annoCorrente());
+    const anni=[...new Set([oggi, ...DB.sabati.map(s=>s.data.slice(0,4)),
+      ...DB.verbali.filter(v=>v.tipo==="raduno"&&v.data).map(v=>v.data.slice(0,4))])].sort((a,b)=>b.localeCompare(a));
+    const {el}=modale({titolo:"Quali anni nella scheda?",corpo:
+      `<div style="display:flex;flex-wrap:wrap;gap:8px 18px">${anni.map(a=>
+        `<label style="display:flex;align-items:center;gap:7px;font-size:15px"><input type="checkbox" value="${a}" ${a===oggi?"checked":""}> ${a}</label>`).join("")}</div>
+      <div class="avv n">Presenze, assemblee, Santa Cena e predicazioni degli anni scelti. Dati anagrafici, storico in chiesa e incarichi ci sono sempre.</div>`,
+      azioni:[{testo:"Annulla",fn:()=>{}},{testo:"Continua",cls:"pri",destra:true,fn:d=>{
+        const scelti=[...d.querySelectorAll("input:checked")].map(i=>i.value).sort();
+        if(!scelti.length){ avvisa("Manca l'anno","Scegli almeno un anno."); return false; }
+        setTimeout(()=>esporta({
+          nome:`scheda-${nomeMembro(m).replace(/\s+/g,"-").toLowerCase()}`, titolo:`Scheda di ${nomeMembro(m)}`,
+          foglio:()=>fogliaScheda(m, scelti)}));
+      }}]});
+  });
   $("[data-elimina]")?.addEventListener("click",()=>conferma(
     `Elimini definitivamente la scheda di ${esc(nomeMembro(m))}? Se invece se n'è andato, usa «Registra un'uscita»: così resta nello storico.`,
     async ()=>{ await mediaElimina(m.foto);
@@ -3326,13 +3349,13 @@ function vistaMovimenti(){
 }
 
 /* ---------- fogli: scheda del membro ed elenco ---------- */
-function fogliaScheda(m){
+function fogliaScheda(m, anni=[String(annoCorrente())]){
   const st=statoMembro(m), ev=eventiOrdinati(m);
   const car=DB.incarichi.filter(i=>i.membroId===m.id).sort((a,b)=>b.anno-a.anno);
   const padre=membro(m.padreId), madre=membro(m.madreId), coniuge=membro(m.coniugeId), figli=figliDi(m.id);
   const r=(a,b)=> b?`<tr><td>${esc(a)}</td><td>${b}</td></tr>`:"";
   const f=img(m.foto);
-  return `<div class="foglio">
+  return `<div class="foglio scheda">
     ${intestazioneFoglio("scheda personale")}
     <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px">
       ${f?`<img class="ritratto" src="${f}" alt="">`:""}
@@ -3351,22 +3374,22 @@ function fogliaScheda(m){
       ${r("Residenza", [m.indirizzo,[m.cap,m.citta].filter(Boolean).join(" "),m.provincia?"("+m.provincia+")":""].filter(Boolean).map(esc).join(", "))}
       ${r("Professione", esc(m.professione))}
       ${r("Titolo di studio", esc(m.titoloStudio))}
-      ${r("Incarico al Campo", esc(m.incaricoCampo))}
       ${r("Stato civile", esc(m.statoCivile))}
       ${r("Cellulare", esc(m.telefono))}
       ${r("Email", esc(m.email))}
-      ${r("Fascia per il Campo", esc(fascia(m)))}
     </table>
-    ${(()=>{ const anno=String(new Date().getFullYear());
-      const x=presenzeMembro(m.id,anno), y=assembleeMembro(m.id,anno), q=presenzeTrimestri(m.id,anno);
-      if(!x.sabati && !y.quante) return "";
-      return `<h6>Presenze nel ${anno}</h6>
-      <table class="dati">
-        ${r("Sabati", x.sabati?`presente ${x.presenze} volte su ${x.sabati} — <b>${x.quota}%</b>`:"")}
-        ${r("Assemblee dei membri", y.quante?`presente ${y.presente} volte su ${y.quante} — <b>${y.quota}%</b>`:"")}
-        ${r("Ultima presenza al sabato", x.ultimo?dataIT(x.ultimo):"")}
-        ${q.length?r("Trimestre per trimestre", q.map(z=>`${z.t}° ${z.presenze}/${z.sabati.length}${z.quota===null?"":` (${z.quota}%)`}`).join(" · ")):""}
-      </table>`; })()}
+    ${(()=>{ const righe=anni.map(anno=>{
+        const x=presenzeMembro(m.id,anno), y=assembleeMembro(m.id,anno);
+        const sc=DB.sabati.filter(s=>sabatoNormale(s)&&s.santaCena&&s.data.startsWith(anno)&&sabatoConta(s,m));
+        const presa=sc.filter(s=>(s.cena||[]).includes(m.id)).length;
+        const pr=prediche(m.id).filter(d=>d.startsWith(anno)).length;
+        const su=(n,d,q)=>d?`${n} su ${d}${q===undefined||q===null?"":` — <b>${q}%</b>`}`:"—";
+        return `<tr><td><b>${anno}</b></td><td>${su(x.presenze,x.sabati,x.quota)}</td><td>${su(y.presente,y.quante,y.quota)}</td>
+          <td>${su(presa,sc.length)}</td><td>${pr?`${pr} ${pr===1?"volta":"volte"}`:"—"}</td></tr>`; }).join("");
+      const ult=presenzeMembro(m.id).ultimo;
+      return `<h6>${anni.length===1?`Presenze nel ${anni[0]}`:`Presenze negli anni ${anni.join(", ")}`}</h6>
+      <table class="el2"><tr><th>Anno</th><th>Sabati</th><th>Assemblee</th><th>Santa Cena</th><th>Ha predicato</th></tr>${righe}</table>
+      ${ult?`<table class="dati" style="margin-top:6px">${r("Ultima presenza al sabato", dataIT(ult))}</table>`:""}`; })()}
     <h6>Storico in chiesa</h6>
     <table class="el2"><tr><th>Data</th><th>Evento</th><th>Chiesa / luogo</th><th>Officiante</th></tr>
       ${ev.map(e=>`<tr><td>${e.data?dataIT(e.data):"—"}</td>
@@ -3380,7 +3403,9 @@ function fogliaScheda(m){
       ${r("Coniuge", coniuge?esc(nomeMembro(coniuge)):"")}
       ${r("Figli", figli.length?figli.map(x=>esc(nomeMembro(x))+(x.nato?` (${new Date(x.nato+"T12:00:00").getFullYear()})`:"")).join("<br>"):"")}
     </table>`:""}
-    ${car.length?`<h6>Incarichi ricoperti</h6><table class="el2"><tr><th>Anno</th><th>Carica</th><th>Dal</th><th>Al</th></tr>
+    ${car.length||m.incaricoCampo?`<h6>Incarichi ricoperti</h6><table class="el2"><tr><th>Anno</th><th>Carica</th><th>Dal</th><th>Al</th></tr>
+      ${m.incaricoCampo?`<tr><td>${esc([m.incaricoCampoDal,m.incaricoCampoAl].filter(Boolean).join("–"))}</td><td>${esc(m.incaricoCampo)} — Campo</td>
+        <td>${esc(m.incaricoCampoDal||"")}</td><td>${esc(m.incaricoCampoAl||"in corso")}</td></tr>`:""}
       ${car.map(i=>`<tr><td>${i.anno}</td><td>${esc(i.carica)}</td><td>${dataIT(i.dal)}</td><td>${i.al?dataIT(i.al):"in corso"}</td></tr>`).join("")}
     </table>`:""}
     ${m.note?`<h6>Note</h6><p style="margin:0">${esc(m.note)}</p>`:""}
@@ -8064,7 +8089,7 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.38";
+const VERSIONE_APP="26.39";
 const AGGIORNATA_IL="7 dicembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad
