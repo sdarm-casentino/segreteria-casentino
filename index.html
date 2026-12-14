@@ -571,6 +571,11 @@ table.t2 tr.sz td{background:var(--sup2);font-family:var(--mono);font-size:10.6p
 .foglio.scheda table.el2 th{padding-bottom:6px}
 .foglio .ritratto{width:92px;height:92px;border-radius:4px;object-fit:cover;border:.5px solid #C9C9C1}
 .foglio table.el2 tr{break-inside:avoid}
+.foglio.inc table.el2 th{padding-bottom:6px;border-bottom:1px solid #8A8A84}
+.foglio.inc table.el2 td{padding-top:3px;padding-bottom:5px;border-bottom:.75px solid #BDBDB5;vertical-align:middle}
+.foglio.inc table.el2 td:last-child{width:6.5em;font-family:var(--mono);font-size:.9em}
+.foglio.inc .fn{display:flex;align-items:center;gap:9px}
+.foglio.inc.fot .ftimg,.foglio.inc.fot .ftno{width:20px;height:20px;display:block;flex:none}
 .foglio table.el2 td.ft{width:40px;padding-right:8px}
 .foglio .ftimg{width:36px;height:36px;object-fit:cover;border-radius:3px;border:.5px solid #C9C9C1}
 .foglio .ftno{width:36px;height:36px;border-radius:3px;border:.5px dashed #D8D8D0}
@@ -2042,6 +2047,10 @@ async function telaioPdf(html){
       #pdf-corpo .foglio .rpz-tot b{margin-bottom:8px}
       #pdf-corpo .foglio.scheda table.dati td,#pdf-corpo .foglio.scheda table.el2 td{padding-top:2px;padding-bottom:12px}
       #pdf-corpo .foglio.scheda table.el2 th{padding-bottom:11px}
+      #pdf-corpo .foglio.inc table.el2 td{padding-top:0;padding-bottom:7px}
+      #pdf-corpo .foglio.inc table.el2 th{padding-bottom:11px}
+      #pdf-corpo .foglio.inc.fot table.el2 td{padding-top:0;padding-bottom:6px}
+      #pdf-corpo .foglio.inc .fn img,#pdf-corpo .foglio.inc .fn .ftno{position:relative;top:4px}
       #pdf-corpo .foglio.scheda h6{padding-bottom:10px}</style></head>
     <body><div id="stampa">
       <div id="pdf-rh"><div class="rh${annullato?" ann":""}">${annullato
@@ -3558,9 +3567,9 @@ VISTE.incarichi = ()=>{
   $("[data-rerugc]").onclick=()=>stampaRERUGC(anno);
   $("[data-exp]").onclick=()=>esporta({nome:`incarichi-${anno}`, titolo:`Incarichi ${anno}`,
     foglio:()=>fogliaIncarichi(anno),
-    righe:()=>{ const r=[["Carica","Cognome e nome","Telefono","Nato il","Dal","Al"]];
+    righe:()=>{ const r=[["Carica","Cognome e nome","Nato il","Dal","Al"]];
       incarichiAnno(anno).forEach(i=>{ const m=membro(i.membroId);
-        r.push([i.carica,nomeMembro(i.membroId),m?.telefono||"",m?.nato?dataIT(m.nato):"",dataIT(i.dal),i.al?dataIT(i.al):""]); });
+        r.push([i.carica,nomeMembro(i.membroId),m?.nato?dataIT(m.nato):"",dataIT(i.dal),i.al?dataIT(i.al):""]); });
       return r; }});
 };
 /* Rapporto Elezione degli Ufficiali (Mod. RERUGC del Campo): a sinistra la riga del modulo,
@@ -3663,14 +3672,14 @@ function stampaRERUGC(anno){
 function fogliaIncarichi(anno){
   const I=incarichiAnno(anno);
   const ord=c=>{const k=CARICHE.indexOf(c); return k<0?99:k;};
-  return `<div class="foglio">
+  return `<div class="foglio inc fot">
     ${intestazioneFoglio(`${I.length} cariche`)}
     <h5>Incarichi di chiesa ${anno}</h5>
     <p class="st">${esc(DB.impostazioni.chiesa)}${I[0]?.origine?" · "+esc(I[0].origine):""}</p>
-    <table class="el2"><tr><th>Carica</th><th>Cognome e nome</th><th>Telefono</th><th>Dal</th></tr>
-      ${I.slice().sort((a,b)=>ord(a.carica)-ord(b.carica)).map(i=>{ const m=membro(i.membroId);
-        return `<tr><td>${esc(i.carica)}</td><td>${esc(nomeMembro(i.membroId))||"—"}${m&&!eDentro(m)?" — <i>vacante</i>":""}</td>
-        <td style="font-family:var(--mono);font-size:.9em">${esc(m?.telefono||"")}</td><td>${dataIT(i.dal)}</td></tr>`;}).join("")}
+    <table class="el2"><tr><th>Carica</th><th>Cognome e nome</th><th>Dal</th></tr>
+      ${I.slice().sort((a,b)=>ord(a.carica)-ord(b.carica)).map(i=>{ const m=membro(i.membroId), f=img(m?.foto);
+        return `<tr><td>${esc(i.carica)}</td><td><span class="fn">${f?`<img class="ftimg" src="${f}" alt="">`:'<span class="ftno"></span>'}<span>${esc(nomeMembro(i.membroId))||"—"}${m&&!eDentro(m)?" — <i>vacante</i>":""}</span></span></td>
+        <td>${dataIT(i.dal)}</td></tr>`;}).join("")}
     </table>
     <div class="fm"><div><div class="ag"></div><div class="rg">Il Segretario<b>${esc(nomeProprio(chiHa("Segretario",anno)[0]||""))}</b></div></div><div></div></div>
     ${piedeFoglio(`incarichi ${anno}`)}
@@ -8114,8 +8123,8 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.42";
-const AGGIORNATA_IL="7 dicembre 2026";
+const VERSIONE_APP="26.43";
+const AGGIORNATA_IL="14 dicembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad
    si apre e funziona senza rete. Data e ora arrivano dall'orologio del dispositivo. */
