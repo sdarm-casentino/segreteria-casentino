@@ -2824,6 +2824,9 @@ function schemaLettura(){
 let mbScheda="attuali", mbSel=null, mbCerca="", mbTab="anagrafica", mbFiltroUscita="", mbAnnoPres=null;
 let mvCerca="", mvAnno="", mvVerso="tutti", mvTipo="";
 const firmaSegretario = ()=> DB.impostazioni.firmaSegretario || null;
+/* nei documenti di un certo anno la firma salvata va solo sotto il nome di chi è segretario oggi: è la sua */
+const firmaSegretarioAnno = anno => { const f=img(firmaSegretario());
+  return f && chiHa("Segretario").includes(chiHa("Segretario",anno)[0]) ? `<img src="${f}" alt="firma">` : ""; };
 function avatar(m, grande){
   const f=img(m.foto);
   return `<span class="av ${grande?"gd ":""}${eDentro(m)?"":"gr"}">${f?`<img src="${f}" alt="">`:esc(iniziali(m))}</span>`;
@@ -3689,7 +3692,7 @@ function fogliaRERUGC(anno){
     </table>
     <div class="fm">
       <div><div class="ag"></div><div class="rg">Il Dirigente<b>${esc(nomeProprio(chiHa("Dirigente",anno)[0]||"")||"—")}</b></div></div>
-      <div><div class="ag">${firmaSegretario()?`<img src="${img(firmaSegretario())}" alt="firma">`:""}</div>
+      <div><div class="ag">${firmaSegretarioAnno(anno)}</div>
         <div class="rg">Il Segretario<b>${esc(nomeProprio(chiHa("Segretario",anno)[0]||"")||"—")}</b></div></div>
     </div>
     ${piedeFoglio(`rapporto ufficiali ${anno}`)}
@@ -3719,7 +3722,7 @@ function fogliaIncarichi(anno){
         return `<tr><td><span class="tx">${esc(i.carica)}</span></td><td><span class="fn">${f?`<img class="ftimg" src="${f}" alt="">`:'<span class="ftno"></span>'}<span class="tx">${esc(nomeMembro(i.membroId))||"—"}${m&&!eDentro(m)?" — <i>vacante</i>":""}</span></span></td>
         <td><span class="tx">${dataIT(i.dal)}</span></td></tr>`;}).join("")}
     </table>
-    <div class="fm"><div><div class="ag"></div><div class="rg">Il Segretario<b>${esc(nomeProprio(chiHa("Segretario",anno)[0]||""))}</b></div></div><div></div></div>
+    <div class="fm"><div><div class="ag">${firmaSegretarioAnno(anno)}</div><div class="rg">Il Segretario<b>${esc(nomeProprio(chiHa("Segretario",anno)[0]||""))}</b></div></div><div></div></div>
     ${piedeFoglio(`incarichi ${anno}`)}
   </div>`;
 }
@@ -8161,7 +8164,7 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.44";
+const VERSIONE_APP="26.45";
 const AGGIORNATA_IL="15 dicembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad
@@ -8281,7 +8284,7 @@ VISTE.impostazioni=async ()=>{
             ? `<div class="firma-vis"><img src="${img(firmaSegretario())}" alt="firma"></div>
                <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bt" data-fdis>Rifai col dito</button>
                <button class="bt" data-ffoto>Carica una foto</button><button class="bt dan" data-fvia>Togli</button></div>`
-            : `<div class="avv n">Disegnala una volta e l'app la userà da sola sui verbali, sulle lettere e sui rapporti al Campo. Puoi anche fotografare una firma fatta su un foglio bianco: l'app toglie la carta e tiene solo il tratto.</div>
+            : `<div class="avv n">Disegnala una volta e l'app la metterà da sola su lettere, rapporti al Campo, presenze, inventario e lista degli incarichi. Sui verbali la metti tu, quando tocchi «Firma». Puoi anche fotografare una firma fatta su un foglio bianco: l'app toglie la carta e tiene solo il tratto.</div>
                <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bt pri" data-fdis>Firma col dito</button>
                <button class="bt" data-ffoto>Carica una foto</button></div>`}
           <div class="avv n">È l'unica firma memorizzata. Il <b>Dirigente</b> e chiunque altro firmano a mano sul verbale, al momento.</div>

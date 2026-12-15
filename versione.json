@@ -1,8 +1,7 @@
 {
-  "versione": "26.44",
+  "versione": "26.45",
   "data": "dicembre 2026",
   "novita": [
-    "Ricerche evidenziate: la parola cercata diventa gialla nella pagina. Toccando un risultato di «Cerca», la pagina si apre già nel punto giusto.",
-    "Lista degli incarichi esportata: nomi e foto più grandi, che riempiono la pagina."
+    "Lista degli incarichi esportata: esce già firmata dal segretario, se la firma è salvata in Impostazioni. I verbali si firmano come prima, con «Firma»."
   ]
 }
