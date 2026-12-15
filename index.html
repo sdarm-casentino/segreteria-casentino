@@ -1279,6 +1279,13 @@ function normalizza(){
   DB.incarichi.forEach(i=>{ if(!i.id) i.id=uid(); if(i.al===undefined) i.al=null;
     if(!i.dal) i.dal=(i.anno||annoCorrente())+"-01-01";
     if(i.anno===undefined) i.anno=+String(i.dal).slice(0,4); });
+  /* fino alla 26.45 la firma salvata era una sola: diventa quella del segretario in carica */
+  const I=DB.impostazioni, seg=chiHa("Segretario")[0];
+  if(!I.firmeSegretari && (seg || !I.firmaSegretario)){
+    I.firmeSegretari={};
+    if(I.firmaSegretario){ I.firmeSegretari[seg]=I.firmaSegretario;
+      DB.verbali.forEach(v=>{ const f=v.firme?.segretario; if(f && !f.firma && f.membroId===seg) f.firma=I.firmaSegretario; }); }
+  }
   DB.verbali.forEach(v=>{
     if(!v.id) v.id=uid();
     riempi(v, VUOTI_VERBALE);
@@ -2823,10 +2830,21 @@ function schemaLettura(){
 /* ---------- 6. MEMBRI ---------- */
 let mbScheda="attuali", mbSel=null, mbCerca="", mbTab="anagrafica", mbFiltroUscita="", mbAnnoPres=null;
 let mvCerca="", mvAnno="", mvVerso="tutti", mvTipo="";
-const firmaSegretario = ()=> DB.impostazioni.firmaSegretario || null;
-/* nei documenti di un certo anno la firma salvata va solo sotto il nome di chi è segretario oggi: è la sua */
-const firmaSegretarioAnno = anno => { const f=img(firmaSegretario());
-  return f && chiHa("Segretario").includes(chiHa("Segretario",anno)[0]) ? `<img src="${f}" alt="firma">` : ""; };
+/* ogni segretario ha la sua firma (impostazioni.firmeSegretari: membro -> immagine). Quando il segretario cambia,
+   i documenti di prima tengono nome e firma di chi c'era allora; quelli nuovi usano la firma di chi c'è adesso. */
+const firmaDi = id => (id && DB.impostazioni.firmeSegretari?.[id]) || null;
+/* «La tua firma» in Impostazioni: quella di chi tiene la segreteria su questo dispositivo, altrimenti del segretario di oggi */
+const miaSegreteria = ()=> { const io=CLOUD_ATTIVO && CLOUD.io?.admin && CLOUD.io.membroId;
+  return io && DB.incarichi.some(i=>i.carica==="Segretario" && i.membroId===io) ? io : chiHa("Segretario")[0] || null; };
+const firmaSegretario = ()=> firmaDi(miaSegreteria());
+const segretarioAl = data => (data && data<oggiISO() && chiHaAl("Segretario",data)[0]) || chiHa("Segretario")[0] || "";
+const immagineFirma = id => { const f=img(firmaDi(id)); return f?`<img src="${f}" alt="firma">`:""; };
+async function salvaFirmaSegretario(d){
+  const id=miaSegreteria(); if(!id){ alert("Prima serve un segretario fra gli incarichi."); return; }
+  /* l'immagine di prima non si cancella: la usano i verbali già firmati */
+  const f=d?await mediaSalva(d):null;
+  DB.impostazioni.firmeSegretari={...DB.impostazioni.firmeSegretari,[id]:f}; salva(); disegna();
+}
 function avatar(m, grande){
   const f=img(m.foto);
   return `<span class="av ${grande?"gd ":""}${eDentro(m)?"":"gr"}">${f?`<img src="${f}" alt="">`:esc(iniziali(m))}</span>`;
@@ -3692,7 +3710,7 @@ function fogliaRERUGC(anno){
     </table>
     <div class="fm">
       <div><div class="ag"></div><div class="rg">Il Dirigente<b>${esc(nomeProprio(chiHa("Dirigente",anno)[0]||"")||"—")}</b></div></div>
-      <div><div class="ag">${firmaSegretarioAnno(anno)}</div>
+      <div><div class="ag">${immagineFirma(chiHa("Segretario",anno)[0])}</div>
         <div class="rg">Il Segretario<b>${esc(nomeProprio(chiHa("Segretario",anno)[0]||"")||"—")}</b></div></div>
     </div>
     ${piedeFoglio(`rapporto ufficiali ${anno}`)}
@@ -3722,7 +3740,7 @@ function fogliaIncarichi(anno){
         return `<tr><td><span class="tx">${esc(i.carica)}</span></td><td><span class="fn">${f?`<img class="ftimg" src="${f}" alt="">`:'<span class="ftno"></span>'}<span class="tx">${esc(nomeMembro(i.membroId))||"—"}${m&&!eDentro(m)?" — <i>vacante</i>":""}</span></span></td>
         <td><span class="tx">${dataIT(i.dal)}</span></td></tr>`;}).join("")}
     </table>
-    <div class="fm"><div><div class="ag">${firmaSegretarioAnno(anno)}</div><div class="rg">Il Segretario<b>${esc(nomeProprio(chiHa("Segretario",anno)[0]||""))}</b></div></div><div></div></div>
+    <div class="fm"><div><div class="ag">${immagineFirma(chiHa("Segretario",anno)[0])}</div><div class="rg">Il Segretario<b>${esc(nomeProprio(chiHa("Segretario",anno)[0]||""))}</b></div></div><div></div></div>
     ${piedeFoglio(`incarichi ${anno}`)}
   </div>`;
 }
@@ -4741,7 +4759,7 @@ function bloccoFirma(v,ruolo,etichetta,idAtteso){
   const f=v.firme?.[ruolo], id=f?.membroId||idAtteso, m=membro(id);
   /* se la firma grafica non e' stata disegnata sul momento si usa quella salvata nelle
      impostazioni, ma solo per il segretario: e' la sua. */
-  const grafica = f ? (f.firma ? img(f.firma) : (ruolo==="segretario" ? img(firmaSegretario()) : null)) : null;
+  const grafica = f ? (f.firma ? img(f.firma) : (ruolo==="segretario" ? img(firmaDi(f.membroId)) : null)) : null;
   return `<div><div class="ag">${grafica?`<img src="${grafica}" alt="firma">`:""}</div>
     <div class="rg">${esc(etichetta)}<b>${esc(m?nomeProprio(m):"—")}</b>
       ${f?`<span class="q">firmato il ${dataBreve(f.quando)}</span>`:""}</div></div>`;
@@ -4800,7 +4818,7 @@ function firmaVerbale(v){
   const ruoli=[
     {k:"dirigente", et:rio?"Chi presiede":"Il Dirigente", id:rio?v.presiedeId:(chiHa("Dirigente",v.data)[0]||v.dirigenteId), aMano:true},
     {k:"segretario", et:rio?"Il Segretario pro tempore":"Il Segretario", id:v.segretarioId,
-     aMano: rio || !chiHa("Segretario",v.data).includes(v.segretarioId) || !firmaSegretario()}
+     aMano: rio || !chiHa("Segretario",v.data).includes(v.segretarioId) || v.segretarioId!==miaSegreteria() || !firmaSegretario()}
   ];
   const riga=r=>{
     const f=v.firme[r.k], m=membro(r.id);
@@ -4826,7 +4844,7 @@ function firmaVerbale(v){
       }, `Firma — ${r.et}: ${nomeProprio(m)}`, ()=>firmaVerbale(v));
     } else {
       if(!firmaSegretario()){ alert("Non c'è ancora la firma del segretario. Vai in Impostazioni e disegnala una volta."); return; }
-      v.firme[r.k]={membroId:r.id,quando:oggiISO(),firma:null};
+      v.firme[r.k]={membroId:r.id,quando:oggiISO(),firma:firmaSegretario()};
       el.remove(); poi();
     }
   });
@@ -6853,8 +6871,8 @@ function fogliaPresenze(anno,trim){
       <div><span class="l">Media ospiti</span><p>${tutti.length?Math.round(tutti.reduce((a,s)=>a+ospitiSabato(s).length+anonSabato(s),0)/tutti.length):"—"}</p></div>
     </div>
     ${blocchi||"<p>Nessun sabato registrato in questo periodo.</p>"}
-    <div class="fm"><div><div class="ag">${firmaSegretario()?`<img src="${img(firmaSegretario())}" alt="">`:""}</div>
-      <div class="rg">Il Segretario<b>${esc(nomeProprio(chiHa("Segretario")[0]||""))}</b></div></div><div></div></div>
+    <div class="fm"><div><div class="ag">${immagineFirma(segretarioAl(anno+FINE_TRIM[trim||4]))}</div>
+      <div class="rg">Il Segretario<b>${esc(nomeProprio(segretarioAl(anno+FINE_TRIM[trim||4])))}</b></div></div><div></div></div>
     ${piedeFoglio(`presenze ${trim?trim+"° trim. ":""}${anno}`)}</div>`;
 }
 </script>
@@ -6967,7 +6985,7 @@ VISTE.campo=()=>{
   </div>`);
   $("#ra").onchange=e=>{ rapAnno=+e.target.value; disegna(); };
   $$("[data-t]").forEach(b=>b.onclick=()=>{ rapTrim=+b.dataset.t; disegna(); });
-  $("[data-inv]").onclick=()=>{ r.inviato=!r.inviato; salva(); disegna(); };
+  $("[data-inv]").onclick=()=>{ r.inviato=!r.inviato; r.inviatoIl=r.inviato?oggiISO():null; salva(); disegna(); };
   $$("[data-m]").forEach(i=>i.oninput=()=>{ M[i.dataset.m]=num(i.value); salva(); });
   $("[data-osp]")?.addEventListener("click",()=>{ M.ospiti=osp.quanti; salva(); disegna(); });
   $("[data-sds]")?.addEventListener("click",()=>{
@@ -7140,8 +7158,8 @@ function fogliaRapporto(r,d){
       ${rg("Ospiti che frequentano sistematicamente la Chiesa di Sabato",d.n("ospiti"))}
       ${rg("Interessati che svolgono studi biblici con membri di Chiesa",d.n("studi"))}
     </table>
-    <div class="fm"><div><div class="ag">${firmaSegretario()?`<img src="${img(firmaSegretario())}" alt="">`:""}</div>
-      <div class="rg">Il Segretario<b>${esc(nomeProprio(chiHa("Segretario")[0]||""))}</b></div></div><div></div></div>
+    <div class="fm"><div><div class="ag">${immagineFirma(segretarioAl(r.inviato?(r.inviatoIl||r.anno+FINE_TRIM[r.trimestre]):""))}</div>
+      <div class="rg">Il Segretario<b>${esc(nomeProprio(segretarioAl(r.inviato?(r.inviatoIl||r.anno+FINE_TRIM[r.trimestre]):"")))}</b></div></div><div></div></div>
     ${piedeFoglio(`${r.trimestre}° trimestre ${r.anno}`)}</div>`;
 }
 
@@ -7240,7 +7258,8 @@ function bloccoAllegatiLettera(e){
 }
 function fogliaLettera(l){
   const I=DB.impostazioni, f=membro(l.firmatarioId);
-  const car=f?(caricheDi(f.id)||["Segretario"])[0]:"Segretario";
+  const cc=f?(caricheAl(f.id,l.data)||caricheDi(f.id)||["Segretario"]):["Segretario"];
+  const car=cc.includes("Segretario")?"Segretario":cc[0];
   const E=eti(l.lingua);
   const cariScritta = E.ruoli[car] || E.def(car);
   return `<div class="lettera">
@@ -7253,7 +7272,7 @@ function fogliaLettera(l){
     <div class="ogg"><span class="l">${esc(E.ogg)}</span><p>${esc(l.oggetto)}</p></div>
     <div class="corpo">${esc(l.corpo).split(/\n{2,}/).map(p=>`<p>${p.replace(/\n/g,"<br>")}</p>`).join("")}</div>
     <p style="margin-top:18px">${esc(l.chiusa||"").replace(/\n/g,"<br>")}</p>
-    <div class="firma"><div class="ag">${chiHa("Segretario").includes(l.firmatarioId)&&firmaSegretario()?`<img src="${img(firmaSegretario())}" alt="firma">`:""}</div>
+    <div class="firma"><div class="ag">${car==="Segretario"?immagineFirma(l.firmatarioId):""}</div>
       <div class="rg">${esc(cariScritta)}<b>${esc(f?nomeProprio(f):"—")}</b></div></div>
     <div class="pie"><span>${esc(I.piede)}</span>
       <span>${I.numeroLettere?esc(E.num(l.numero,l.anno)):""}</span></div>
@@ -7409,8 +7428,8 @@ function fogliaInventario(){
       <colgroup><col style="width:70%"><col style="width:30%"></colgroup>
       <tr><td style="padding-top:7px;font-weight:600;font-size:1.08em;border-bottom:0">Valore totale dell'inventario</td>
         <td class="n" style="padding-top:7px;font-weight:600;font-size:1.08em;border-bottom:0">${eur(totale)}</td></tr></table>
-    <div class="fm"><div><div class="ag">${firmaSegretario()?`<img src="${img(firmaSegretario())}" alt="">`:""}</div>
-      <div class="rg">Il Segretario<b>${esc(nomeProprio(chiHa("Segretario")[0]||""))}</b></div></div>
+    <div class="fm"><div><div class="ag">${immagineFirma(segretarioAl())}</div>
+      <div class="rg">Il Segretario<b>${esc(nomeProprio(segretarioAl()))}</b></div></div>
       <div><div class="ag"></div><div class="rg">Il Dirigente<b>${esc(nomeProprio(chiHa("Dirigente")[0]||"")||"—")}</b></div></div></div>
     ${piedeFoglio("inventario")}</div>`;
 }
@@ -8164,7 +8183,7 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.45";
+const VERSIONE_APP="26.46";
 const AGGIORNATA_IL="15 dicembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad
@@ -8277,7 +8296,7 @@ VISTE.impostazioni=async ()=>{
         </div></div>
     </div>
     <div style="${S("firma")?"":"display:none"}">
-      <div class="pn gro"><div class="pn-h"><span class="lb">La tua firma di segretario</span>
+      <div class="pn gro"><div class="pn-h"><span class="lb">La tua firma di segretario${miaSegreteria()?" · "+esc(nomeMembro(miaSegreteria())):""}</span>
         ${firmaSegretario()?'<span class="cp v psh">salvata</span>':'<span class="cp r psh">manca</span>'}</div>
         <div class="pn-b">
           ${firmaSegretario()
@@ -8287,7 +8306,7 @@ VISTE.impostazioni=async ()=>{
             : `<div class="avv n">Disegnala una volta e l'app la metterà da sola su lettere, rapporti al Campo, presenze, inventario e lista degli incarichi. Sui verbali la metti tu, quando tocchi «Firma». Puoi anche fotografare una firma fatta su un foglio bianco: l'app toglie la carta e tiene solo il tratto.</div>
                <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="bt pri" data-fdis>Firma col dito</button>
                <button class="bt" data-ffoto>Carica una foto</button></div>`}
-          <div class="avv n">È l'unica firma memorizzata. Il <b>Dirigente</b> e chiunque altro firmano a mano sul verbale, al momento.</div>
+          <div class="avv n">Se il segretario cambia, quello nuovo salva qui la sua: i documenti di prima tengono la firma di chi c'era allora. Il <b>Dirigente</b> e chiunque altro firmano a mano sul verbale, al momento.</div>
         </div></div>
     </div>
     <div style="${S("accessi")?"":"display:none"}">${S("accessi")?bloccoAccessi():""}</div>
@@ -8334,12 +8353,11 @@ VISTE.impostazioni=async ()=>{
   $$("[data-ctogli]").forEach(b=>b.onclick=()=>{ const k = +b.dataset.ctogli, c = I.cariche[k];
     conferma(`Tolgo <b>${esc(c)}</b> dall'elenco delle cariche? Chi ce l'ha già la tiene, e i verbali già scritti non cambiano.`, ()=>{ I.cariche.splice(k,1); dopoCariche(); }); });
   $("[data-fdis]")?.addEventListener("click",()=>disegnaFirma(async d=>{
-    await mediaElimina(I.firmaSegretario); I.firmaSegretario=await mediaSalva(d); salva(); disegna(); },
+    await salvaFirmaSegretario(d); },
     "La tua firma di segretario"));
   $("[data-ffoto]")?.addEventListener("click",()=>caricaFirmaFoto(async d=>{
-    await mediaElimina(I.firmaSegretario); I.firmaSegretario=await mediaSalva(d); salva(); disegna(); }));
-  $("[data-fvia]")?.addEventListener("click",async ()=>{ await mediaElimina(I.firmaSegretario);
-    I.firmaSegretario=null; salva(); disegna(); });
+    await salvaFirmaSegretario(d); }));
+  $("[data-fvia]")?.addEventListener("click",()=>salvaFirmaSegretario(null));
   $("[data-chnew]").onclick=()=>modale({titolo:"Nuova chiesa",corpo:
     `<div class="fr">${campo("Nome","__n","")}${campo("Paese","__p","")}${scelta("Lingua","__l","ro",Object.entries(LINGUE))}</div>`,
     azioni:[{testo:"Annulla",fn:()=>{}},{testo:"Aggiungi",cls:"pri",destra:true,fn:(d)=>{
@@ -8814,7 +8832,7 @@ async function controllaSpazio(){
   const v = CLOUD.mediaVoci;
   let tot = Object.values(v).filter(x=>!x.via).reduce((a,x)=>a+(x.b||0),0);
   if(tot <= LIMITE_ONLINE) return;
-  const protetti = new Set([...DB.membri.map(m=>m.foto), ...DB.inventario.map(o=>o.foto), DB.impostazioni.logo, DB.impostazioni.firmaSegretario].filter(Boolean));
+  const protetti = new Set([...DB.membri.map(m=>m.foto), ...DB.inventario.map(o=>o.foto), DB.impostazioni.logo, ...Object.values(DB.impostazioni.firmeSegretari||{}), ...DB.verbali.flatMap(v=>[v.firme?.dirigente?.firma, v.firme?.segretario?.firma])].filter(Boolean));
   const vecchi = Object.entries(v).filter(([id,x])=>!x.via && !protetti.has(id)).sort((a,b)=>(a[1].t||0)-(b[1].t||0));
   for(const [id,x] of vecchi){
     if(tot <= DOPO_PULIZIA) break;

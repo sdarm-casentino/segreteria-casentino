@@ -1,7 +1,7 @@
 {
-  "versione": "26.45",
+  "versione": "26.46",
   "data": "dicembre 2026",
   "novita": [
-    "Lista degli incarichi esportata: esce già firmata dal segretario, se la firma è salvata in Impostazioni. I verbali si firmano come prima, con «Firma»."
+    "Ogni segretario ha la sua firma: se il segretario cambia, i documenti passati tengono il nome e la firma di chi c'era allora; quelli nuovi usano la firma che il segretario in carica ha salvato in Impostazioni."
   ]
 }
