@@ -1632,6 +1632,7 @@ function disegna(){
     if(ora.length===scrollPrima.length) ora.forEach((e,i)=>{ if(scrollPrima[i]) e.scrollTop=scrollPrima[i]; });
   }
   evidenzia();
+  annerisciFirme();
 }
 function testata(titolo, sotto, azioni){
   return `<div class="tb"><h4>${titolo}</h4>${sotto?`<span class="sub">${sotto}</span>`:""}${azioni||""}</div>`;
@@ -3748,7 +3749,33 @@ function fogliaIncarichi(anno){
 
 <script>
 /* ---------- 8. FIRMA ---------- */
-const INCHIOSTRO=[27,58,107];
+const INCHIOSTRO=[20,20,20];
+/* fino alla 26.46 le firme si salvavano in blu: si anneriscono qui, in memoria, senza toccare l'immagine salvata */
+const firmeViste=new Map();
+async function annerisciFirme(){
+  let cambiate=false;
+  const ids=new Set([...Object.values(DB.impostazioni.firmeSegretari||{}),
+    ...DB.verbali.flatMap(v=>[v.firme?.dirigente?.firma, v.firme?.segretario?.firma])].filter(Boolean));
+  for(const id of ids){
+    const d=MEDIA.get(id); if(!d || firmeViste.get(id)===d) continue;
+    firmeViste.set(id,d);
+    try{
+      const im=new Image(); im.src=d; await im.decode();
+      const cv=document.createElement("canvas"); cv.width=im.naturalWidth; cv.height=im.naturalHeight;
+      const ctx=cv.getContext("2d"); ctx.drawImage(im,0,0);
+      const dati=ctx.getImageData(0,0,cv.width,cv.height), px=dati.data;
+      let pieni=0, colorati=0;
+      for(let i=0;i<px.length;i+=4) if(px[i+3]>200){ pieni++; if(px[i+2]>60) colorati++; }
+      /* già nera, oppure una foto con lo sfondo: si lascia com'è */
+      if(!colorati || pieni>px.length/4*.6) continue;
+      for(let i=0;i<px.length;i+=4) [px[i],px[i+1],px[i+2]]=INCHIOSTRO;
+      ctx.putImageData(dati,0,0);
+      if(MEDIA.get(id)!==d) continue;
+      const n=cv.toDataURL("image/png"); MEDIA.set(id,n); firmeViste.set(id,n); cambiate=true;
+    }catch(e){}
+  }
+  if(cambiate && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||"")) disegna();
+}
 function disegnaFirma(dopo, titolo, annullato){
   const {el}=modale({titolo:titolo||"Firma col dito",largo:true,corpo:
     `<div class="avv n">Firma nel riquadro come faresti su un foglio. Se sbagli, tocca «Cancella».</div>
@@ -8183,7 +8210,7 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.46";
+const VERSIONE_APP="26.47";
 const AGGIORNATA_IL="15 dicembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad

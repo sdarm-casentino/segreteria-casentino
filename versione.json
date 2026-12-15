@@ -1,7 +1,8 @@
 {
-  "versione": "26.46",
+  "versione": "26.47",
   "data": "dicembre 2026",
   "novita": [
-    "Ogni segretario ha la sua firma: se il segretario cambia, i documenti passati tengono il nome e la firma di chi c'era allora; quelli nuovi usano la firma che il segretario in carica ha salvato in Impostazioni."
+    "Le firme sono nere invece che blu, anche quelle già salvate: non serve rifarle.",
+    "Ogni segretario ha la sua firma: se il segretario cambia, i documenti passati tengono il nome e la firma di chi c'era allora."
   ]
 }
