@@ -1,7 +1,8 @@
 {
-  "versione": "26.43",
+  "versione": "26.44",
   "data": "dicembre 2026",
   "novita": [
-    "Lista degli incarichi esportata: accanto a ogni nome c'è la foto del membro, le righe sono più marcate e le scritte non toccano più la riga. Il numero di telefono non c'è più (nemmeno nel foglio di calcolo)."
+    "Ricerche evidenziate: la parola cercata diventa gialla nella pagina. Toccando un risultato di «Cerca», la pagina si apre già nel punto giusto.",
+    "Lista degli incarichi esportata: nomi e foto più grandi, che riempiono la pagina."
   ]
 }

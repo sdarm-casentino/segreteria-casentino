@@ -387,7 +387,9 @@ table.t2 tr.sz td{background:var(--sup2);font-family:var(--mono);font-size:10.6p
 .mod-f{padding:12px 18px;border-top:1px solid var(--bordo);display:flex;gap:9px;align-items:center;background:var(--sup2);flex-wrap:wrap}
 .cerca-r{padding:9px 14px;border-bottom:1px solid #EDEEE7;display:flex;gap:11px;align-items:flex-start;cursor:pointer}
 .cerca-r:hover{background:var(--sup2)}
-.cerca-r mark{background:#FBE9A7;color:inherit;padding:0 1px;border-radius:2px}
+.cerca-r mark{background:#FFDF5E;color:inherit;padding:0 1px;border-radius:2px}
+::highlight(trova){background-color:#FFDF5E;color:#1A1A18}
+input.trovato,textarea.trovato{background-color:#FFF1B3!important;box-shadow:0 0 0 2px #E8B900}
 
 .firma-box{border:1px dashed var(--bordo2);border-radius:6px;background:var(--sup);height:min(46vh,320px);position:relative;overflow:hidden}
 .firma-box canvas{width:100%;height:100%;touch-action:none;display:block}
@@ -572,10 +574,13 @@ table.t2 tr.sz td{background:var(--sup2);font-family:var(--mono);font-size:10.6p
 .foglio .ritratto{width:92px;height:92px;border-radius:4px;object-fit:cover;border:.5px solid #C9C9C1}
 .foglio table.el2 tr{break-inside:avoid}
 .foglio.inc table.el2 th{padding-bottom:6px;border-bottom:1px solid #8A8A84}
-.foglio.inc table.el2 td{padding-top:3px;padding-bottom:5px;border-bottom:.75px solid #BDBDB5;vertical-align:middle}
-.foglio.inc table.el2 td:last-child{width:6.5em;font-family:var(--mono);font-size:.9em}
-.foglio.inc .fn{display:flex;align-items:center;gap:9px}
-.foglio.inc.fot .ftimg,.foglio.inc.fot .ftno{width:20px;height:20px;display:block;flex:none}
+.foglio.inc table.el2{font-size:calc(var(--r)*.56)}
+.foglio.inc table.el2 th{font-size:11px}
+.foglio.inc table.el2 td{height:var(--r);box-sizing:border-box;padding:0 8px 0 0;line-height:1.2;border-bottom:.75px solid #BDBDB5;vertical-align:middle}
+.foglio.inc table.el2 td:last-child{width:6.5em;padding-right:0;font-family:var(--mono);font-size:.86em;white-space:nowrap}
+.foglio.inc .fn{display:flex;align-items:center;gap:11px}
+.foglio.inc .ftimg,.foglio.inc .ftno{box-sizing:border-box;width:calc(var(--r) - 3px);height:calc(var(--r) - 3px);display:block;flex:none}
+.foglio.inc .fm{margin-top:10px}
 .foglio table.el2 td.ft{width:40px;padding-right:8px}
 .foglio .ftimg{width:36px;height:36px;object-fit:cover;border-radius:3px;border:.5px solid #C9C9C1}
 .foglio .ftno{width:36px;height:36px;border-radius:3px;border:.5px dashed #D8D8D0}
@@ -604,7 +609,7 @@ table.t2 tr.sz td{background:var(--sup2);font-family:var(--mono);font-size:10.6p
 .guida-testo .mn-h{font-family:var(--serif);font-size:18px;font-weight:600;margin:20px 0 7px;color:var(--ink)}
 .guida-testo .mn-q{margin:0 0 11px;padding:0}
 .guida-testo.manuale{max-width:78ch}
-.guida-testo.manuale mark{background:#FFF3B0;color:inherit}
+.guida-testo.manuale mark{background:#FFDF5E;color:inherit}
 .guida-testo .mn-li{margin:0 0 4px;padding-left:18px;text-indent:-18px}
 .guida-testo{max-width:74ch}
 .guida-testo p{margin:0 0 11px}
@@ -1525,6 +1530,36 @@ const MENU=[
 let ROTTA={vista:"dashboard",arg:null};
 const VISTE={};
 let CERCA="";                       // testo della barra di ricerca, sempre visibile
+let TROVA="", TROVA_PEZZO="";       // parola da evidenziare nella pagina aperta da un risultato, e il punto a cui scorrere
+/* evidenzia le parole cercate: quelle scritte nelle caselle «Cerca» della pagina e quella del risultato toccato.
+   Usa gli «highlight» del browser: la pagina non viene modificata e i pulsanti restano collegati. */
+function evidenzia(){
+  const mn=$("#mn"), pezzo=TROVA_PEZZO.toLowerCase(); TROVA_PEZZO="";
+  const segni=globalThis.CSS?.highlights;
+  segni?.set("trova",new Highlight());
+  if(!mn || CERCA.trim().length>1) return;
+  const caselle=$$(".cxw input",mn);
+  const parole=[...new Set([TROVA,...caselle.map(c=>c.value)].map(x=>x.trim().toLowerCase()).filter(x=>x.length>1))];
+  if(!parole.length) return;
+  const zone=[], punti=[];
+  const w=document.createTreeWalker(mn,NodeFilter.SHOW_TEXT);
+  for(let n; n=w.nextNode();){
+    if(n.parentElement.closest("textarea,select,script,style,mark")) continue;
+    const s=n.data.toLowerCase(); if(s.length!==n.data.length) continue;
+    let qui=false;
+    parole.forEach(p=>{ for(let i=s.indexOf(p); i>=0; i=s.indexOf(p,i+p.length)){
+      const r=new Range(); r.setStart(n,i); r.setEnd(n,i+p.length); zone.push(r); qui=true; } });
+    if(qui) punti.push([n.parentElement,s]);
+  }
+  $$("input,textarea",mn).forEach(c=>{
+    if(caselle.includes(c) || (c.tagName==="INPUT" && c.type!=="text")) return;
+    const s=c.value.toLowerCase();
+    if(parole.some(p=>s.includes(p))){ c.classList.add("trovato"); punti.push([c,s]); }
+  });
+  if(zone.length) segni?.set("trova",new Highlight(...zone));
+  if(pezzo){ const visti=punti.filter(([e])=>e.getClientRects().length);
+    (visti.find(([,s])=>s.includes(pezzo)) || visti[0])?.[0].scrollIntoView({block:"center"}); }
+}
 
 function vai(vista,arg){ location.hash = "#/"+vista+(arg?("/"+arg):""); }
 function leggiHash(){ const p=(location.hash||"#/dashboard").slice(2).split("/");
@@ -1589,15 +1624,16 @@ function disegna(){
     const ora = scorrevoli();
     if(ora.length===scrollPrima.length) ora.forEach((e,i)=>{ if(scrollPrima[i]) e.scrollTop=scrollPrima[i]; });
   }
+  evidenzia();
 }
 function testata(titolo, sotto, azioni){
   return `<div class="tb"><h4>${titolo}</h4>${sotto?`<span class="sub">${sotto}</span>`:""}${azioni||""}</div>`;
 }
 const schermo = html => { $("#mn").innerHTML = html; };
-addEventListener("hashchange", ()=>{ CERCA=""; disegna(); });
+addEventListener("hashchange", ()=>{ CERCA=""; if(!TROVA_PEZZO) TROVA=""; disegna(); });
 addEventListener("keydown", e=>{
   if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==="k"){ e.preventDefault(); $("#qglob")?.focus(); $("#qglob")?.select(); }
-  if(e.key==="Escape" && CERCA){ CERCA=""; disegna(); }
+  if(e.key==="Escape" && (CERCA||TROVA)){ CERCA=""; TROVA=""; disegna(); }
 });
 
 /* ---------- pezzi riusabili ---------- */
@@ -2047,10 +2083,8 @@ async function telaioPdf(html){
       #pdf-corpo .foglio .rpz-tot b{margin-bottom:8px}
       #pdf-corpo .foglio.scheda table.dati td,#pdf-corpo .foglio.scheda table.el2 td{padding-top:2px;padding-bottom:12px}
       #pdf-corpo .foglio.scheda table.el2 th{padding-bottom:11px}
-      #pdf-corpo .foglio.inc table.el2 td{padding-top:0;padding-bottom:7px}
       #pdf-corpo .foglio.inc table.el2 th{padding-bottom:11px}
-      #pdf-corpo .foglio.inc.fot table.el2 td{padding-top:0;padding-bottom:6px}
-      #pdf-corpo .foglio.inc .fn img,#pdf-corpo .foglio.inc .fn .ftno{position:relative;top:4px}
+      #pdf-corpo .foglio.inc .tx{position:relative;top:-6px}
       #pdf-corpo .foglio.scheda h6{padding-bottom:10px}</style></head>
     <body><div id="stampa">
       <div id="pdf-rh"><div class="rh${annullato?" ann":""}">${annullato
@@ -2381,7 +2415,7 @@ function risultatiRicerca(t){
   const ev=(testo,tipo,dove,vista,arg)=>{
     const s=String(testo||""); const i=s.toLowerCase().indexOf(q); if(i<0) return;
     const da=Math.max(0,i-60), a=Math.min(s.length,i+q.length+100);
-    ris.push({tipo,dove,vista,arg,
+    ris.push({tipo,dove,vista,arg,pezzo:s.slice(Math.max(0,i-12),i+q.length+20).trim(),
       fr:(da?"…":"")+esc(s.slice(da,i))+"<mark>"+esc(s.slice(i,i+q.length))+"</mark>"+esc(s.slice(i+q.length,a))+(a<s.length?"…":"")});
   };
   DB.membri.forEach(m=>{
@@ -2441,7 +2475,9 @@ function mostraRisultati(){
   </div></div></div>`);
   $$("[data-ct]").forEach(b=>b.onclick=()=>{ cercaTipo=b.dataset.ct; mostraRisultati(); });
   $("[data-chiudi]").onclick=()=>{ CERCA=""; cercaTipo="tutti"; disegna(); };
-  $$("[data-r]").forEach(b=>b.onclick=()=>{ const r=ris[+b.dataset.r]; CERCA=""; vai(r.vista, r.arg||undefined); });
+  $$("[data-r]").forEach(b=>b.onclick=()=>{ const r=ris[+b.dataset.r], prima=location.hash;
+    CERCA=""; TROVA=t; TROVA_PEZZO=r.pezzo; vai(r.vista, r.arg||undefined);
+    if(location.hash===prima) disegna(); });
 }
 
 /* ---------- 5. DASHBOARD ---------- */
@@ -3672,14 +3708,16 @@ function stampaRERUGC(anno){
 function fogliaIncarichi(anno){
   const I=incarichiAnno(anno);
   const ord=c=>{const k=CARICHE.indexOf(c); return k<0?99:k;};
-  return `<div class="foglio inc fot">
+  /* le righe si dividono l'altezza libera di un A4: nomi e foto crescono finché la firma resta nella pagina */
+  const alta=Math.max(24,Math.min(40,Math.floor(735/(I.length||1)*2)/2));
+  return `<div class="foglio inc" style="--r:${alta}px">
     ${intestazioneFoglio(`${I.length} cariche`)}
     <h5>Incarichi di chiesa ${anno}</h5>
     <p class="st">${esc(DB.impostazioni.chiesa)}${I[0]?.origine?" · "+esc(I[0].origine):""}</p>
     <table class="el2"><tr><th>Carica</th><th>Cognome e nome</th><th>Dal</th></tr>
       ${I.slice().sort((a,b)=>ord(a.carica)-ord(b.carica)).map(i=>{ const m=membro(i.membroId), f=img(m?.foto);
-        return `<tr><td>${esc(i.carica)}</td><td><span class="fn">${f?`<img class="ftimg" src="${f}" alt="">`:'<span class="ftno"></span>'}<span>${esc(nomeMembro(i.membroId))||"—"}${m&&!eDentro(m)?" — <i>vacante</i>":""}</span></span></td>
-        <td>${dataIT(i.dal)}</td></tr>`;}).join("")}
+        return `<tr><td><span class="tx">${esc(i.carica)}</span></td><td><span class="fn">${f?`<img class="ftimg" src="${f}" alt="">`:'<span class="ftno"></span>'}<span class="tx">${esc(nomeMembro(i.membroId))||"—"}${m&&!eDentro(m)?" — <i>vacante</i>":""}</span></span></td>
+        <td><span class="tx">${dataIT(i.dal)}</span></td></tr>`;}).join("")}
     </table>
     <div class="fm"><div><div class="ag"></div><div class="rg">Il Segretario<b>${esc(nomeProprio(chiHa("Segretario",anno)[0]||""))}</b></div></div><div></div></div>
     ${piedeFoglio(`incarichi ${anno}`)}
@@ -8123,8 +8161,8 @@ VISTE.manuale=()=>{
 let impSez="documenti";
 /* si vede in Impostazioni: serve a capire al volo se sull'iPad e' arrivata la versione
    nuova o e' rimasta quella di prima in memoria. */
-const VERSIONE_APP="26.43";
-const AGGIORNATA_IL="14 dicembre 2026";
+const VERSIONE_APP="26.44";
+const AGGIORNATA_IL="15 dicembre 2026";
 const CREDITI="Realizzato da: Edoardo Birla";
 /* offline: il service worker tiene in cache l'app e i caratteri, cosi' sull'iPad
    si apre e funziona senza rete. Data e ora arrivano dall'orologio del dispositivo. */
